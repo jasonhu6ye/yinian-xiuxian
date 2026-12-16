@@ -333,3 +333,50 @@ body.home #top { z-index: 5; }
 .bgimg { position: absolute; inset: 0; background: #222 center / cover no-repeat; }
 .mapc .mbg { background-position: center 62%; }
 .bf .ground { height: 45%; background: linear-gradient(rgba(0,0,0,0), rgba(10,8,6,.35) 50%, rgba(10,8,6,.85)); }
+
+/* ---------- 丹炉整屏 ---------- */
+.room { position: fixed; left: 0; right: 0; top: 0; bottom: calc(64px + env(safe-area-inset-bottom)); overflow: hidden; z-index: 0; color: #f6ecd4; }
+.room .bgimg { background-position: center 70%; }
+.seg2 { position: absolute; left: 50%; transform: translateX(-50%); top: calc(110px + env(safe-area-inset-top)); z-index: 3; display: flex; border: 1px solid rgba(240,215,154,.6); border-radius: 18px; overflow: hidden; background: rgba(0,0,0,.45); }
+.seg2 button { border: 0; background: none; color: #cbbb98; font: 15px var(--title); letter-spacing: 2px; padding: 3px 18px; cursor: pointer; }
+.seg2 button.on { background: linear-gradient(#ffe9b0, #c99a45 50%, #7d5a1c); color: #3a2405; }
+.rTitle { position: absolute; left: 0; right: 0; top: calc(146px + env(safe-area-inset-top)); text-align: center; z-index: 3; font: 40px var(--title); letter-spacing: 6px; color: #fff6dc; text-shadow: 0 0 12px rgba(0,0,0,.9), 0 0 24px rgba(255,190,110,.5); }
+.pityBar { position: absolute; left: 50%; transform: translateX(-50%); top: calc(202px + env(safe-area-inset-top)); width: min(78%, 420px); height: 18px; z-index: 3; border-radius: 3px; background: rgba(0,0,0,.6); border: 1px solid rgba(240,215,154,.5); overflow: hidden; }
+.pityBar i { display: block; height: 100%; background: linear-gradient(90deg, #8a6a2a, #f0d89a, #c49a4e); }
+.pityBar span { position: absolute; inset: 0; text-align: center; font: 700 12px/18px sans-serif; color: #fff; text-shadow: 0 1px 2px #000; }
+.rbtn { position: absolute; top: calc(140px + env(safe-area-inset-top)); z-index: 4; width: 54px; height: 54px; border-radius: 50%; border: 2px solid rgba(240,215,154,.7); background: radial-gradient(circle at 40% 35%, #5a5048, #15120e); color: #f6ecd4; cursor: pointer; box-shadow: 0 2px 8px rgba(0,0,0,.6); padding: 0; }
+.rbtn b { display: block; font: 22px/26px var(--title); } .rbtn span { display: block; font-size: 10.5px; color: var(--gold2); }
+.rbtn.l { left: 12px; } .rbtn.r { right: 12px; }
+.bigF { position: absolute; left: 50%; top: 47%; width: min(78vw, 360px, 46vh); transform: translate(-50%, -50%); z-index: 2; animation: fbob2 4s ease-in-out infinite; }
+.bigF .bigsv { width: 100%; height: auto; display: block; filter: drop-shadow(0 10px 30px rgba(0,0,0,.6)) drop-shadow(0 0 30px rgba(255,170,80,.25)); }
+.room.forge .bigF .bigsv { filter: drop-shadow(0 10px 30px rgba(0,0,0,.6)) drop-shadow(0 0 30px rgba(255,110,40,.35)); }
+@keyframes fbob2 { 50% { margin-top: -6px; } }
+.ffire { animation: flicker .5s ease-in-out infinite alternate; transform-origin: 120px 262px; }
+@keyframes flicker { from { transform: scaleY(.92); opacity: .85; } to { transform: scaleY(1.06); opacity: 1; } }
+.fcore { animation: breathe 2.4s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+.smoke { position: absolute; bottom: 82%; width: 40px; height: 160px; border-radius: 50%; background: radial-gradient(ellipse at center, rgba(235,230,220,.5), rgba(235,230,220,0) 70%); filter: blur(6px); animation: smoke 6s ease-in infinite; opacity: 0; }
+.smoke.s1 { left: 44%; } .smoke.s2 { left: 30%; animation-delay: 2s; } .smoke.s3 { left: 58%; animation-delay: 4s; }
+@keyframes smoke { 0% { opacity: 0; transform: translateY(40px) scaleX(.6); } 30% { opacity: .9; } 100% { opacity: 0; transform: translateY(-120px) translateX(20px) scaleX(1.6); } }
+.ember { position: absolute; bottom: 10%; width: 4px; height: 4px; border-radius: 50%; background: #ffd070; box-shadow: 0 0 6px 2px #ff8a30; opacity: 0; animation: ember 5.4s linear infinite; z-index: 3; }
+@keyframes ember { 0% { opacity: 0; transform: translate(0, 0); } 15% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--dx), -260px); } }
+.bigF.brew { animation: brew .12s linear infinite; }
+.bigF.brew .bigsv { filter: drop-shadow(0 0 40px #ffd070) drop-shadow(0 0 80px #ff8a30) brightness(1.25); transition: filter .4s; }
+.bigF.brew .smoke { animation-duration: 1.4s; }
+@keyframes brew { 25% { transform: translate(calc(-50% - 3px), -50%); } 75% { transform: translate(calc(-50% + 3px), -50%); } }
+.tipBub { position: absolute; left: 50%; transform: translateX(-50%); bottom: 132px; z-index: 3; font: 17px var(--title); letter-spacing: 2px; color: #f6ecd4; text-shadow: 0 1px 4px #000; white-space: nowrap; opacity: .9; }
+.plaque { position: absolute; left: 50%; transform: translateX(-50%); bottom: 64px; z-index: 4; padding: 8px 40px; font: 28px var(--title); letter-spacing: 6px; color: #fff6dc; cursor: pointer;
+  border: 0; background: linear-gradient(90deg, transparent, rgba(20,16,12,.92) 18%, rgba(20,16,12,.92) 82%, transparent); text-shadow: 0 0 10px rgba(255,190,110,.6); }
+.plaque::before, .plaque::after { content: ""; position: absolute; left: 12%; right: 12%; height: 1px; background: linear-gradient(90deg, transparent, var(--gold2), transparent); }
+.plaque::before { top: 2px; } .plaque::after { bottom: 2px; }
+.plaque:active { transform: translateX(-50%) scale(.96); }
+.rHint { position: absolute; left: 0; right: 0; bottom: 30px; text-align: center; z-index: 3; font-size: 12.5px; color: #cbbb98; text-shadow: 0 1px 3px #000; }
+.resBig { text-align: center; margin: 4px 0; }
+.resBig .icon { width: 110px; height: 110px; animation: pop .45s; }
+.resBig.q3 .icon, .resBig.q4 .icon { animation: pop .45s, shine 2.4s 0.5s ease-in-out infinite; }
+.ash { width: 110px; height: 110px; margin: 0 auto; border-radius: 50%; background: radial-gradient(circle, #3a3a3a, #1a1a1a 60%, transparent 70%); }
+.rTitle { font-size: 32px; letter-spacing: 4px; top: calc(148px + env(safe-area-inset-top)); }
+.rbtn { top: calc(196px + env(safe-area-inset-top)); width: 48px; height: 48px; }
+.rbtn b { font-size: 19px; line-height: 22px; }
+.pityBar { top: calc(194px + env(safe-area-inset-top)); width: min(58%, 380px); }
+.bigF { top: 51%; }
+.plaque { white-space: nowrap; }

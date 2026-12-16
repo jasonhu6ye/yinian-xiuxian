@@ -243,5 +243,47 @@ ${weapon}
 <circle cx="46" cy="4" r="4" fill="#1d1711"/><path d="M42 4 H52" stroke="#c49a4e" stroke-width="1.6"/>
 <circle cx="53" cy="20" r="1.4" fill="#1d1711"/></svg>`;
   }
-  return { creature, hero, kindOf, avatar, stone, power, nav, seal, aura, furnace, monster, landscape, mapThumb };
+
+  // ---------- 丹炉页：大炉 ----------
+  function bigFurnace(which) {
+    if (which === 'forge') return `<svg viewBox="0 0 240 260" class="bigsv"><defs>
+<linearGradient id="fs1" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#2a2622"/><stop offset=".45" stop-color="#6a625a"/><stop offset="1" stop-color="#1e1a16"/></linearGradient>
+<linearGradient id="fs2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8a8a92"/><stop offset="1" stop-color="#2a2c34"/></linearGradient>
+<radialGradient id="fg1" cx=".5" cy=".6" r=".6"><stop offset="0" stop-color="#fff6c0"/><stop offset=".35" stop-color="#ffb040"/><stop offset="1" stop-color="#c0300a"/></radialGradient></defs>
+<ellipse cx="120" cy="246" rx="100" ry="12" fill="#000" opacity=".5"/>
+<path d="M96 20 H144 L140 70 H100 Z" fill="url(#fs1)" stroke="#120e0a" stroke-width="2"/><path d="M90 16 H150 V26 H90 Z" fill="#3a342e" stroke="#120e0a" stroke-width="2"/>
+<path d="M40 236 L52 90 Q120 60 188 90 L200 236 Z" fill="url(#fs1)" stroke="#120e0a" stroke-width="2.5"/>
+${[110, 140, 170, 200].map(y => `<path d="M${46 + (236 - y) * .05} ${y} H${194 - (236 - y) * .05}" stroke="#120e0a" stroke-width="1.5" opacity=".6"/>`).join('')}
+${[[70, 100], [120, 96], [168, 100], [86, 128], [150, 128], [64, 158], [176, 158]].map(([x, y]) => `<rect x="${x - 14}" y="${y}" width="28" height="16" rx="3" fill="none" stroke="#120e0a" stroke-width="1.2" opacity=".5"/>`).join('')}
+<path d="M80 236 V176 Q120 136 160 176 V236 Z" fill="#100806" stroke="#120e0a" stroke-width="2"/>
+<path class="ffire" d="M86 236 V184 Q120 150 154 184 V236 Z" fill="url(#fg1)"/>
+<path d="M30 236 H210 V246 H30 Z" fill="#2a2420" stroke="#120e0a" stroke-width="2"/>
+<g transform="translate(176 206)"><path d="M-30 26 H34 L28 14 H-24 Z" fill="url(#fs2)" stroke="#111" stroke-width="1.5"/><path d="M-36 2 H40 Q44 14 30 14 H-26 Q-40 10 -36 2 Z" fill="url(#fs2)" stroke="#111" stroke-width="1.5"/></g>
+<g transform="translate(60 196) rotate(-30)"><rect x="-4" y="-4" width="8" height="44" rx="3" fill="#6b4a2a" stroke="#2a1a0a"/><rect x="-14" y="-14" width="28" height="14" rx="3" fill="url(#fs2)" stroke="#111"/></g>
+</svg>`;
+    return `<svg viewBox="0 0 240 280" class="bigsv"><defs>
+<linearGradient id="bz1" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#3a2a16"/><stop offset=".35" stop-color="#c8a060"/><stop offset=".55" stop-color="#f0d89a"/><stop offset="1" stop-color="#3a2810"/></linearGradient>
+<linearGradient id="bz2" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#2a1e10"/><stop offset=".5" stop-color="#9a7a40"/><stop offset="1" stop-color="#22180c"/></linearGradient>
+<radialGradient id="bzg" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#fff8d0"/><stop offset=".4" stop-color="#ffc050"/><stop offset="1" stop-color="#e0501a" stop-opacity=".2"/></radialGradient>
+<radialGradient id="bzf" cx=".5" cy=".9" r=".9"><stop offset="0" stop-color="#fff2b0"/><stop offset=".3" stop-color="#ffa030"/><stop offset=".7" stop-color="#e0401a" stop-opacity=".8"/><stop offset="1" stop-color="#e0401a" stop-opacity="0"/></radialGradient></defs>
+<ellipse cx="120" cy="266" rx="96" ry="12" fill="#000" opacity=".5"/>
+<g class="ffire"><path d="M80 262 Q70 236 92 220 Q88 238 104 244 Q100 222 120 206 Q118 230 136 240 Q140 222 150 218 Q170 236 160 262 Z" fill="url(#bzf)"/></g>
+<path d="M66 196 Q52 232 40 262 H58 Q66 236 82 210 Z M174 196 Q188 232 200 262 H182 Q174 236 158 210 Z M110 214 L108 262 H132 L130 214 Z" fill="url(#bz2)" stroke="#1a1208" stroke-width="2"/>
+<path d="M36 262 Q48 254 62 262 Z M178 262 Q192 254 204 262 Z M102 262 Q120 254 138 262 Z" fill="#1a1208"/>
+<path d="M44 92 Q16 92 18 124 Q20 146 46 148 L50 136 Q32 134 32 122 Q32 104 48 106 Z M196 92 Q224 92 222 124 Q220 146 194 148 L190 136 Q208 134 208 122 Q208 104 192 106 Z" fill="url(#bz2)" stroke="#1a1208" stroke-width="2"/>
+<path d="M40 100 H200 Q206 186 158 212 Q120 226 82 212 Q34 186 40 100 Z" fill="url(#bz1)" stroke="#1a1208" stroke-width="2.5"/>
+<path d="M44 118 H196" stroke="#1a1208" stroke-width="2"/><path d="M46 124 H194" stroke="#f8e6b0" stroke-width="1" opacity=".6"/>
+${Array.from({ length: 9 }, (_, i) => `<path d="M${50 + i * 17} 112 q4 -6 8 0 q4 6 8 0" stroke="#3a2810" stroke-width="1.6" fill="none"/>`).join('')}
+<path d="M58 176 Q90 196 120 196 Q150 196 182 176" stroke="#3a2810" stroke-width="1.6" fill="none" opacity=".6"/>
+<g transform="translate(120 156)"><path d="M0 -32 L23 -23 L32 0 L23 23 L0 32 L-23 23 L-32 0 L-23 -23 Z" fill="#1a1208" stroke="#f0d89a" stroke-width="2"/>
+<circle class="fcore" r="22" fill="url(#bzg)"/><path d="M0 -14 Q8 -4 0 6 Q-8 -4 0 -14 Z M0 6 Q6 12 0 16 Q-6 12 0 6 Z" fill="#fff8d0" opacity=".8"/></g>
+<path d="M34 90 H206 L198 102 H42 Z" fill="url(#bz2)" stroke="#1a1208" stroke-width="2"/>
+<path d="M52 90 Q60 64 120 60 Q180 64 188 90 Z" fill="url(#bz1)" stroke="#1a1208" stroke-width="2"/>
+<path d="M70 62 Q66 50 80 46 H160 Q174 50 170 62" fill="url(#bz2)" stroke="#1a1208" stroke-width="2"/>
+<path d="M60 48 Q90 40 120 26 Q150 40 180 48 Q150 46 120 36 Q90 46 60 48 Z" fill="url(#bz1)" stroke="#1a1208" stroke-width="1.6"/>
+<path d="M108 30 Q106 20 120 12 Q134 20 132 30 Z" fill="url(#bz2)" stroke="#1a1208" stroke-width="1.6"/>
+<circle cx="120" cy="8" r="7" fill="url(#bzg)" class="fcore"/>
+</svg>`;
+  }
+  return { bigFurnace, creature, hero, kindOf, avatar, stone, power, nav, seal, aura, furnace, monster, landscape, mapThumb };
 })();

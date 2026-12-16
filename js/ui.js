@@ -299,18 +299,59 @@ function craftables(forge) {
   }
   return out;
 }
+const LV_CN = ['一', '二', '三', '四', '五', '六', '七', '八', '九', '十'];
+const FURN_TIPS = { alch: ['凝神静气，候火成丹', '妖丹三十，方成一炉', '炉火愈旺，丹品愈佳', '蓝品以上材料可积攒保底'], forge: ['千锤百炼，方成利器', '兽材三十，可铸一件', '炉火愈旺，器品愈佳', '紫品以上兽材从不失手'] };
 function pFurnace() {
+  const s = S(), forge = UI.forge, which = forge ? 'forge' : 'alch', lv = s.furnace[which], pity = s.pity[which];
+  const tips = FURN_TIPS[which], embers = Array.from({ length: 12 }, (_, i) => `<i class="ember" style="left:${30 + Math.random() * 40}%;animation-delay:${(i * .45).toFixed(2)}s;--dx:${(Math.random() - .5) * 120}px"></i>`).join('');
+  return `<div class="room ${which}"><div class="bgimg" style="background-image:url(assets/rooms/${which}.jpg)"></div>
+    <div class="seg2"><button class="${forge ? '' : 'on'}" data-act="seg" data-v="0">炼丹</button><button class="${forge ? 'on' : ''}" data-act="seg" data-v="1">锻造</button></div>
+    <div class="rTitle">${forge ? '锻造炉' : '炼丹炉'} · ${LV_CN[lv - 1]}阶</div>
+    <div class="pityBar"><i style="width:${Math.min(100, pity)}%"></i><span>保底 ${pity} / ${PITY_MAX}</span></div>
+    <button class="rbtn l" data-act="sheet" data-v="furnInfo"><b>?</b><span>说明</span></button>
+    <button class="rbtn r" data-act="sheet" data-v="furnUp"><b>升</b><span>升炉</span></button>
+    <div class="bigF" id="bigF">${embers}<i class="smoke s1"></i><i class="smoke s2"></i><i class="smoke s3"></i>${Art.bigFurnace(which)}</div>
+    <div class="tipBub">${tips[Math.floor(Math.random() * tips.length)]}</div>
+    <button class="plaque" data-act="sheet" data-v="recipes">${forge ? '选择图纸' : '选择丹方'}</button>
+    <div class="rHint">炉子阶数越高，出好品质的概率越高</div>
+  </div>`;
+}
+function shRecipes() {
   const s = S(), forge = UI.forge, list = craftables(forge);
-  let html = `<div class="seg"><button class="${forge ? '' : 'on'}" data-act="seg" data-v="0">炼丹</button><button class="${forge ? 'on' : ''}" data-act="seg" data-v="1">锻造</button></div>`;
-  html += furnaceCard(forge ? 'forge' : 'alch');
-  html += `<div class="card"><h3>${forge ? '可锻造' : '可炼制'}</h3>`;
-  if (!list.length) html += `<div class="emptyTip">还没有${forge ? '图纸' : '丹方'}<br><button class="btn sm" data-act="tab" data-v="坊市" style="margin-top:8px">去坊市购买</button></div>`;
-  else html += `<div class="grid">${list.map((c, i) => {
+  if (!list.length) return `<h3>${forge ? '选择图纸' : '选择丹方'}</h3><div class="emptyTip">还没有${forge ? '图纸' : '丹方'}<br><button class="btn sm" data-act="tab" data-v="坊市" style="margin-top:8px">去坊市购买</button></div>`;
+  return `<h3>${forge ? '选择图纸' : '选择丹方'}</h3><div class="grid">${list.map((c, i) => {
     const mats = (forge ? s.shoucai : s.yaodan)[c.realm], n = mats.reduce((a, v) => a + Math.floor(v / CFG.MAT_PER_CRAFT), 0);
     return `<div class="slot" data-act="craftOpen" data-v="${i}">${icon(c.iconT, c.iconR, 2)}${n ? `<span class="ok">可做 ${n}</span>` : ''}<div class="nm">${c.name}</div><div class="muted">${c.realm}</div></div>`;
-  }).join('')}</div><div class="muted" style="margin-top:8px;text-align:center">点击${forge ? '装备' : '丹药'}查看所需材料</div>`;
-  html += `</div>`;
-  return html;
+  }).join('')}</div><div class="muted" style="margin-top:8px;text-align:center">点击查看所需材料</div>`;
+}
+function probBlock(which) {
+  const lv = S().furnace[which], p = FURNACE_P[lv - 1], QC = ['#9aa0a6', '#4caf50', '#3f7fe0', '#a866f0', '#eab04a'];
+  return `<div class="probs">${p.map((v, q) => v ? `<i style="width:${v}%;background:${QC[q]}"></i>` : '').join('')}</div>
+    <div class="plabels">${p.map((v, q) => `<span class="q${q}">${Q_NAMES[q]}${v}%</span>`).join('')}</div>`;
+}
+function shFurnInfo() {
+  const which = UI.forge ? 'forge' : 'alch';
+  return `<h3>${UI.forge ? '锻造' : '炼丹'}说明</h3>
+    <div class="sub">当前出品概率</div>${probBlock(which)}
+    <div class="sub">配方</div><div>30 个同品质${UI.forge ? '兽材锻造 1 件装备或法宝' : '妖丹炼制 1 颗丹药'}，需要先在坊市买${UI.forge ? '图纸' : '丹方'}。</div>
+    <div class="sub">失败</div><div>白品材料 10%、绿品 7%、蓝品 5%，紫品和金品不会失败。失败会损耗材料，但仍然积攒保底。</div>
+    <div class="sub">保底</div><div>蓝品材料 +1，紫品 +5，金品 +20。满 100 时下一次必出紫品（80%）或金品（20%），扣 100 保留余数。炼丹和锻造的保底分开计算。</div>`;
+}
+function shFurnUp() {
+  const s = S(), which = UI.forge ? 'forge' : 'alch', lv = s.furnace[which];
+  const next = lv < 10 ? FURNACE_P[lv] : null, QC = ['#9aa0a6', '#4caf50', '#3f7fe0', '#a866f0', '#eab04a'];
+  return `<h3>升炉</h3><div class="brTo">${LV_CN[lv - 1]}阶${next ? ` <span>→</span> ${LV_CN[lv]}阶` : ''}</div>
+    <div class="sub">当前</div>${probBlock(which)}
+    ${next ? `<div class="sub">升级后</div><div class="probs">${next.map((v, q) => v ? `<i style="width:${v}%;background:${QC[q]}"></i>` : '').join('')}</div><div class="plabels">${next.map((v, q) => `<span class="q${q}">${Q_NAMES[q]}${v}%</span>`).join('')}</div>
+    <div style="text-align:center;margin-top:14px">${stoneTx(FURNACE_COST[lv])}　<button class="btn gold" data-act="upf" data-v="${which}" ${s.stone < FURNACE_COST[lv] ? 'disabled' : ''}>升 级</button></div>` : '<div class="emptyTip">已升到最高阶</div>'}`;
+}
+function shCraftRes() {
+  const { c, res } = UI.sheet;
+  const ic = res.fail ? `<div class="ash"></div>` : icon(c.iconT, c.iconR, res.q);
+  return `<h3>${res.fail ? (c.kind === 'pill' ? '炸炉' : '锻毁') : (c.kind === 'pill' ? '丹成' : '器成')}</h3>
+    <div class="resBig ${res.fail ? 'bad' : 'q' + res.q}">${ic}</div>
+    <div class="result ${res.fail ? 'bad' : 'q' + res.q}">${res.msg}</div>
+    <div class="row" style="justify-content:center"><button class="btn gold" data-act="craftAgain">再来一炉</button><button class="btn ghost" data-act="sheet" data-v="recipes">换${c.kind === 'pill' ? '丹方' : '图纸'}</button></div>`;
 }
 function shCraft() {
   const s = S(), c = UI.sheet.c, forge = c.kind === 'gear', mats = (forge ? s.shoucai : s.yaodan)[c.realm], N = CFG.MAT_PER_CRAFT;
@@ -411,11 +452,11 @@ function pSave() {
 
 // ---------- 渲染 ----------
 const PAGES = { 洞府: pDongfu, 历练: pBattle, 丹炉: pFurnace, 行囊: pBag, 坊市: pShop, 存档: pSave };
-const SHEETS = { maps: shMaps, pill: shPill, attr: shAttr, log: shLog, break: shBreak, craft: shCraft, item: shItem };
+const SHEETS = { recipes: shRecipes, furnInfo: shFurnInfo, furnUp: shFurnUp, craftRes: shCraftRes, maps: shMaps, pill: shPill, attr: shAttr, log: shLog, break: shBreak, craft: shCraft, item: shItem };
 function render() {
   if (!S()) return;
   document.body.classList.toggle('ti', S().path === '体修');
-  document.body.classList.toggle('home', UI.tab === '洞府' || (UI.tab === '历练' && !!S().battle));
+  document.body.classList.toggle('home', UI.tab === '洞府' || UI.tab === '丹炉' || (UI.tab === '历练' && !!S().battle));
   renderTop(); renderTabs();
   $('panel').innerHTML = PAGES[UI.tab]();
   if (UI.tab === '存档') $('file').onchange = onFile;
@@ -479,12 +520,16 @@ document.addEventListener('click', e => {
     case 'craftOpen': UI.sheet = { kind: 'craft', c: craftables(UI.forge)[+d.v] }; renderSheet(); return;
     case 'craftQ': UI.sheet.q = +d.v; UI.sheet.res = null; renderSheet(); return;
     case 'craftGo': {
-      const c = UI.sheet.c, n0 = s.log.length && s.log[0];
-      if (c.kind === 'pill') G.alchemy(c.realm, c.type, UI.sheet.q); else G.forge(c.realm, c.type, UI.sheet.q);
-      const e0 = s.log[0];
-      if (e0 && e0 !== n0) { const m = e0.msg.match(/([白绿蓝紫金])品/); UI.sheet.res = { msg: e0.msg, fail: e0.cls === 'bad', q: m ? Q_NAMES.indexOf(m[1]) : 2 }; }
-      break;
+      const c = UI.sheet.c, q = UI.sheet.q, n0 = s.log[0];
+      if (c.kind === 'pill') G.alchemy(c.realm, c.type, q); else G.forge(c.realm, c.type, q);
+      const e0 = s.log[0]; if (!e0 || e0 === n0) { renderSheet(); return; }
+      const m = e0.msg.match(/([白绿蓝紫金])品/), res = { msg: e0.msg, fail: e0.cls === 'bad', q: m ? Q_NAMES.indexOf(m[1]) : 2 };
+      save(); UI.sheet = null; render();
+      const f = $('bigF'); if (f) f.classList.add('brew');
+      setTimeout(() => { UI.sheet = { kind: 'craftRes', c, q, res }; renderSheet(); if ($('bigF')) $('bigF').classList.remove('brew'); }, 1300);
+      return;
     }
+    case 'craftAgain': UI.sheet = { kind: 'craft', c: UI.sheet.c, q: UI.sheet.q }; renderSheet(); return;
     case 'itemOpen': UI.sheet = { kind: 'item', id: +d.v }; renderSheet(); return;
     case 'pjAdd': { const to = G.canBreak().to; const used = UI.pjSel.filter(x => x === +d.v).length; if (UI.pjSel.length < PJ_MAX && s.pj[to] && s.pj[to][+d.v] > used) UI.pjSel.push(+d.v); break; }
     case 'pjClear': UI.pjSel = []; break;

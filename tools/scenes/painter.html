@@ -215,6 +215,21 @@ const SCENES = {
     g.beginPath(); g.moveTo(W, 380); for (let y = 380; y <= H; y += 12) g.lineTo(lerp(1020, 900, (y - 380) / 900) + Math.sin(y / 19) * 20 + (R() - .5) * 10, y); g.lineTo(W, H); g.fill();
     pine(300, 310, 180, '#1a1614'); pine(1030, 390, 150, '#1a1614'); ground(1080, '#3a302a', '#0e0a08', 13); finish('#ffc070', .25, .45); },
 };
+Object.assign(SCENES, {
+  丹房() { sky([[0, '#05060c'], [.55, '#1a1c2c'], [.75, '#4a4a58'], [1, '#14141c']]); stars(420, 800, '#ffffff');
+    g.save(); g.filter = 'blur(40px)'; g.globalCompositeOperation = 'screen'; g.fillStyle = 'rgba(150,150,200,.25)'; g.beginPath(); g.ellipse(700, 380, 700, 120, -.3, 0, 7); g.fill(); g.restore();
+    range([[820, 90, .55, '#202230', 0, 'karst'], [880, 50, .5, '#16161e']], '#6a6a7a', .5);
+    clouds(20, 860, 1000, '#d8d4e0', .55, 140);
+    const gr = g.createRadialGradient(640, 1000, 40, 640, 1000, 560); gr.addColorStop(0, 'rgba(255,190,110,.55)'); gr.addColorStop(1, 'rgba(255,190,110,0)'); g.fillStyle = gr; g.fillRect(0, 0, W, H);
+    g.fillStyle = 'rgba(10,10,16,.85)'; g.beginPath(); g.ellipse(640, 1180, 900, 200, 0, 0, 7); g.fill();
+    g.strokeStyle = 'rgba(240,215,154,.35)'; g.lineWidth = 3; g.beginPath(); g.ellipse(640, 1080, 420, 80, 0, 0, 7); g.stroke(); g.lineWidth = 1.5; g.beginPath(); g.ellipse(640, 1080, 360, 66, 0, 0, 7); g.stroke();
+    for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; g.fillStyle = 'rgba(240,215,154,.5)'; g.beginPath(); g.arc(640 + Math.cos(a) * 390, 1080 + Math.sin(a) * 73, 5, 0, 7); g.fill(); }
+    finish('#ffd0a0', .15, .65); },
+  器房() { sky([[0, '#0a0606'], [.6, '#2a1410'], [1, '#120806']]); glowDots(120, 0, 1100, '#ffa040', 3);
+    stalactites(18, '#080404', 200); range([[800, 120, .6, '#2a1410', 1], [900, 80, .55, '#1a0c08', 1]], '#a0401a', .4);
+    const gr = g.createRadialGradient(640, 1000, 40, 640, 1000, 600); gr.addColorStop(0, 'rgba(255,130,50,.6)'); gr.addColorStop(1, 'rgba(255,130,50,0)'); g.fillStyle = gr; g.fillRect(0, 0, W, H);
+    ground(1060, '#2a120a', '#080302', 14); cracks(1100, '#ff7a20', 16); finish('#ff7030', .2, .65); },
+});
 const name = decodeURIComponent(location.hash.slice(1)); seed = [...name].reduce((a, c) => a * 31 + c.charCodeAt(0), 7) % 2147483647 || 1;
 SCENES[name]();
 </script></body></html>
