@@ -381,25 +381,55 @@ function statLine(it) {
   return parts.join('，');
 }
 function pBag() {
-  const s = S();
+  const s = S(), cat = UI.bagCat || '丹药';
   let html = `<div class="card"><h3>穿戴</h3><div class="grid g3">${SLOTS.map(sl => {
     const it = s.gear.find(g => g.id === s.equip[sl]);
     return it ? `<div class="slot" data-act="itemOpen" data-v="${it.id}">${icon(it.type, it.realm, it.q)}<div class="nm q${it.q}">${G.gearDef(it).name}</div><div class="muted">${sl}</div></div>`
       : `<div class="slot"><div class="empty"></div><div class="muted">${sl}</div></div>`;
   }).join('')}</div></div>`;
-  const list = s.gear.filter(g => !Object.values(s.equip).includes(g.id)).sort((a, b) => ri(b.realm) - ri(a.realm) || b.q - a.q);
-  html += `<div class="card"><h3>装备法宝</h3>${list.length ? `<div class="grid">${list.map(it => `<div class="slot" data-act="itemOpen" data-v="${it.id}">${icon(it.type, it.realm, it.q)}<div class="nm q${it.q}">${G.gearDef(it).name}</div></div>`).join('')}</div>`
-    : '<div class="emptyTip">还没有装备<br><span class="muted">历练取得兽材，到丹炉锻造</span></div>'}</div>`;
-  const cell = (t, r, q, n, nm) => `<div class="slot">${icon(t, r, q)}<span class="cnt">${n}</span><div class="nm q${q}">${nm}</div></div>`;
-  let mats = cell('灵石', '练气', 2, fmt(s.stone), '灵石') + cell('引魔香', '练气', 3, s.incense, '引魔香');
-  for (const r of REALMS.slice(1)) for (let q = 4; q >= 0; q--) {
-    if (s.pills[r][q]) mats += cell('修为丹', r, q, s.pills[r][q], `${PILL_XW[r]}`);
-    if (s.pj[r][q]) mats += cell('破境丹', r, q, s.pj[r][q], `${PILL_PJ[r]}`);
-    if (s.yaodan[r][q]) mats += cell('妖丹', r, q, s.yaodan[r][q], `${r}妖丹`);
-    if (s.shoucai[r][q]) mats += cell('兽材', r, q, s.shoucai[r][q], `${r}兽材`);
+  const CATS = ['丹药', '材料', '装备', '其他'];
+  html += `<div class="bagTabs">${CATS.map(c => `<button class="${c === cat ? 'on' : ''}" data-act="bagCat" data-v="${c}">${c}</button>`).join('')}</div><div class="card bagCard">`;
+  const cell = (t, r, q, n, nm, act) => `<div class="slot" ${act || ''}>${icon(t, r, q)}<span class="cnt">${n}</span><div class="nm q${q}">${nm}</div></div>`;
+  const realms = REALMS.slice(1).reverse();
+  let body = '';
+  const group = (title, cells) => cells ? `<div class="grp"><div class="grpT">${title}</div><div class="grid">${cells}</div></div>` : '';
+  if (cat === '丹药') for (const r of realms) {
+    let c = '';
+    for (let q = 4; q >= 0; q--) if (s.pills[r][q]) c += cell('修为丹', r, q, s.pills[r][q], `${Q_NAMES[q]}品${PILL_XW[r]}`, `data-act="stackOpen" data-t="修为丹" data-r="${r}" data-q="${q}"`);
+    for (let q = 4; q >= 0; q--) if (s.pj[r][q]) c += cell('破境丹', r, q, s.pj[r][q], `${Q_NAMES[q]}品${PILL_PJ[r]}`, `data-act="stackOpen" data-t="破境丹" data-r="${r}" data-q="${q}"`);
+    body += group(r, c);
   }
-  html += `<div class="card"><h3>物品</h3><div class="grid">${mats}</div></div>`;
+  if (cat === '材料') for (const r of realms) {
+    let a = '', b = '';
+    for (let q = 4; q >= 0; q--) { if (s.yaodan[r][q]) a += cell('妖丹', r, q, s.yaodan[r][q], `${Q_NAMES[q]}品妖丹`, `data-act="stackOpen" data-t="妖丹" data-r="${r}" data-q="${q}"`); if (s.shoucai[r][q]) b += cell('兽材', r, q, s.shoucai[r][q], `${Q_NAMES[q]}品兽材`, `data-act="stackOpen" data-t="兽材" data-r="${r}" data-q="${q}"`); }
+    body += group(`${r}妖丹`, a) + group(`${r}兽材`, b);
+  }
+  if (cat === '装备') {
+    const list = s.gear.filter(g => !Object.values(s.equip).includes(g.id));
+    for (const r of realms) {
+      const c = list.filter(g => g.realm === r).sort((a, b) => SLOT_ORDER(a) - SLOT_ORDER(b) || b.q - a.q)
+        .map(it => `<div class="slot" data-act="itemOpen" data-v="${it.id}">${icon(it.type, it.realm, it.q)}<div class="nm q${it.q}">${G.gearDef(it).name}</div></div>`).join('');
+      body += group(r, c);
+    }
+  }
+  if (cat === '其他') body += group('货币与道具', cell('灵石', '练气', 2, fmt(s.stone), '灵石') + cell('引魔香', '练气', 3, s.incense, '引魔香', `data-act="stackOpen" data-t="引魔香" data-r="练气" data-q="3"`));
+  const empty = { 丹药: '还没有丹药<br><span class="muted">用妖丹在丹炉炼制</span>', 材料: '还没有材料<br><span class="muted">去历练击杀妖兽</span>', 装备: '没有未穿戴的装备<br><span class="muted">历练取得兽材，到丹炉锻造</span>', 其他: '' };
+  html += (body || `<div class="emptyTip">${empty[cat]}</div>`) + `</div>`;
   return html;
+}
+const SLOT_ORDER = it => ['扇', '剑', '物防甲', '法防甲', '玉佩', '符', '盘', '葫芦', '鼎', '链', '鼓'].indexOf(it.type);
+function shStack() {
+  const s = S(), { t, r, q } = UI.sheet;
+  let name, n, desc, ops = '';
+  if (t === '修为丹') { name = `${Q_NAMES[q]}品${PILL_XW[r]}`; n = s.pills[r][q]; desc = `服用后修为 +${fmt(pillValue(r, q))}。每天最多服用 ${CFG.PILL_DAILY} 颗修为丹，今天还能服 ${G.pillLeft()} 颗。`;
+    const ok = n > 0 && G.pillLeft() > 0 && ri(r) <= ri(G.realm());
+    ops = `<button class="btn gold" data-act="eatStack" ${ok ? '' : 'disabled'}>服用一颗</button>`; }
+  if (t === '破境丹') { name = `${Q_NAMES[q]}品${PILL_PJ[r]}`; n = s.pj[r][q]; desc = `突破到${r}时服用，成功率 +${pct(PJ_RATE[q])}，一次最多 ${PJ_MAX} 颗。修为满后在洞府点「突破」使用。`; }
+  if (t === '妖丹') { name = `${Q_NAMES[q]}品${r}妖丹`; n = s.yaodan[r][q]; desc = `${CFG.MAT_PER_CRAFT} 个同品质妖丹可在丹炉炼制 1 颗${PILL_XW[r]}${PILL_PJ[REALMS[ri(r) + 1]] ? '或' + PILL_PJ[REALMS[ri(r) + 1]] : ''}。`; ops = `<button class="btn" data-act="goFurnace" data-v="0">去炼丹</button>`; }
+  if (t === '兽材') { name = `${Q_NAMES[q]}品${r}兽材`; n = s.shoucai[r][q]; desc = `${CFG.MAT_PER_CRAFT} 个同品质兽材可在丹炉锻造 1 件${r}装备或法宝。`; ops = `<button class="btn" data-act="goFurnace" data-v="1">去锻造</button>`; }
+  if (t === '引魔香') { name = '引魔香'; n = s.incense; desc = '历练时选择每波 4 只会点燃一支，持续 30 分钟，燃尽后自动回到每波 3 只。'; }
+  return `<h3>${name}</h3><div class="dHead">${icon(t, r, q)}<div><b class="q${q}">${name}</b><div class="muted">拥有 ${fmt(n)}</div></div></div>
+    <div class="note">${desc}</div>${ops ? `<div class="row" style="justify-content:center;margin-top:12px">${ops}</div>` : ''}`;
 }
 function shItem() {
   const s = S(), it = s.gear.find(g => g.id === UI.sheet.id); if (!it) { UI.sheet = null; return ''; }
@@ -452,7 +482,7 @@ function pSave() {
 
 // ---------- 渲染 ----------
 const PAGES = { 洞府: pDongfu, 历练: pBattle, 丹炉: pFurnace, 行囊: pBag, 坊市: pShop, 存档: pSave };
-const SHEETS = { recipes: shRecipes, furnInfo: shFurnInfo, furnUp: shFurnUp, craftRes: shCraftRes, maps: shMaps, pill: shPill, attr: shAttr, log: shLog, break: shBreak, craft: shCraft, item: shItem };
+const SHEETS = { stack: shStack, recipes: shRecipes, furnInfo: shFurnInfo, furnUp: shFurnUp, craftRes: shCraftRes, maps: shMaps, pill: shPill, attr: shAttr, log: shLog, break: shBreak, craft: shCraft, item: shItem };
 function render() {
   if (!S()) return;
   document.body.classList.toggle('ti', S().path === '体修');
@@ -530,6 +560,10 @@ document.addEventListener('click', e => {
       return;
     }
     case 'craftAgain': UI.sheet = { kind: 'craft', c: UI.sheet.c, q: UI.sheet.q }; renderSheet(); return;
+    case 'bagCat': UI.bagCat = d.v; break;
+    case 'stackOpen': UI.sheet = { kind: 'stack', t: d.t, r: d.r, q: +d.q }; renderSheet(); return;
+    case 'eatStack': G.eatPill(UI.sheet.r, UI.sheet.q); break;
+    case 'goFurnace': UI.forge = d.v === '1'; UI.tab = '丹炉'; UI.sheet = { kind: 'recipes' }; render(); return;
     case 'itemOpen': UI.sheet = { kind: 'item', id: +d.v }; renderSheet(); return;
     case 'pjAdd': { const to = G.canBreak().to; const used = UI.pjSel.filter(x => x === +d.v).length; if (UI.pjSel.length < PJ_MAX && s.pj[to] && s.pj[to][+d.v] > used) UI.pjSel.push(+d.v); break; }
     case 'pjClear': UI.pjSel = []; break;
