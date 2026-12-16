@@ -1,12 +1,13 @@
 // 一念修仙：界面
 const UI = {
-  tab: '洞府',
+  tab: '城镇',
   forge: false,       // 丹炉页：false=炼丹 true=锻造
   pjSel: [],          // 突破时选中的破境丹品质
   lastSave: 0,
   sheet: null,        // 当前打开的弹层 { kind, ... }
   prev: {},           // 上一秒的状态，用来做飘字
-  TABS: ['人物', '洞府', '历练', '丹炉', '行囊', '坊市', '存档'],
+  TABS: ['人物', '历练', '城镇', '洞府', '行囊'],
+  TAB_OF: { 丹炉: '洞府', 坊市: '城镇', 存档: '城镇' },
 };
 const $ = id => document.getElementById(id);
 const S = () => G.s;
@@ -37,49 +38,70 @@ function onAvatarFile(e) {
 }
 
 // ---------- 顶部 ----------
+const REALM_IC = `<svg viewBox="0 0 32 32" class="rIc"><g fill="none" stroke="#7fb2ff" stroke-width="1.6" stroke-linecap="round"><path d="M4 22 Q16 4 28 22"/><path d="M16 22 L8 11 M16 22 L12 8.5 M16 22 L16 7.5 M16 22 L20 8.5 M16 22 L24 11"/><path d="M4 22 Q16 17 28 22"/></g><path d="M14 22 h4 l-1 6 h-2z" fill="#7fb2ff"/><circle cx="16" cy="22" r="1.8" fill="#cfe2ff"/></svg>`;
+const POW_IC = `<svg viewBox="0 0 32 32" class="pIc"><circle cx="16" cy="16" r="13" fill="#4a4a48" stroke="#aaa" stroke-width="1.2"/><path d="M16 3 a13 13 0 0 1 0 26 a6.5 6.5 0 0 1 0-13 a6.5 6.5 0 0 0 0-13z" fill="#e8e6df"/><circle cx="16" cy="9.5" r="2" fill="#e8e6df"/><circle cx="16" cy="22.5" r="2" fill="#4a4a48"/></svg>`;
+const WORLD_IC = `<svg viewBox="0 0 60 50" class="wIc"><defs><linearGradient id="wg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#efe2c0"/><stop offset="1" stop-color="#a48c5d"/></linearGradient></defs>
+  <path d="M6 40 L16 18 L22 26 L30 8 L38 22 L44 16 L54 40 Z" fill="url(#wg)" stroke="#5a4528" stroke-width="1.2"/><path d="M30 8 L27 20 L31 30 M16 18 L18 30 M44 16 L42 28" stroke="#6b5534" stroke-width="1" fill="none"/>
+  <rect x="4" y="38" width="52" height="7" rx="3.5" fill="#d8c79e" stroke="#5a4528" stroke-width="1.2"/><circle cx="4.5" cy="41.5" r="3.5" fill="#8a6a3a"/><circle cx="55.5" cy="41.5" r="3.5" fill="#8a6a3a"/></svg>`;
 function renderTop() {
-  const s = S(), l = G.layer();
-  $('top').innerHTML = `<div class="in"><div class="hud">
+  const s = S();
+  $('top').innerHTML = `<div class="in"><div class="hud2">
     <div class="ava" data-act="avatar" title="点击更换头像">${myAvatar()}<i class="avEdit">换</i></div><input type="file" id="avFile" accept="image/*" hidden>
-    <div class="who"><div class="nm">${s.name}</div><div class="rl"><span id="hRealm">${l.n}</span> · ${s.path} · 道龄 <span id="hDao">${G.daoYears()}</span> 年</div></div>
-    <div class="chips"><div class="chip">${Art.power()}<span id="hPow"></span></div><div class="chip">${Art.stone()}<span id="hStone"></span></div></div>
-  </div>
-  <div class="xpbar"><i id="hXp"></i></div><div class="xptx"><span id="hXpT"></span><span id="hDay"></span></div></div>`;
+    <div class="hC who2"><div class="nm">${s.name}</div><div class="pw">${POW_IC}<span id="hPow"></span></div></div>
+    <i class="hSep"></i>
+    <div class="hC rl2">${REALM_IC}<span id="hRealm"></span> <b id="hPct"></b></div>
+    <i class="hSep"></i>
+    <div class="hC st2"><div>${Art.stone()}<span id="hStone"></span></div><div class="sm" id="hDay"></div></div>
+    <div class="world" title="当前所在：人界">${WORLD_IC}<span>人</span></div>
+  </div><div class="xpline"><i id="hXp"></i></div></div>`;
   $('avFile').onchange = onAvatarFile;
   liveTop();
 }
 function liveTop() {
   const s = S(), l = G.layer(), p = Math.min(1, s.exp / l.need);
-  $('hRealm').textContent = l.n; $('hDao').textContent = G.daoYears();
+  $('hRealm').textContent = l.n.split('·')[0];
+  $('hPct').textContent = (p * 100).toFixed(1) + '%';
   $('hPow').textContent = fmt(G.attrs().power); $('hStone').textContent = fmt(s.stone);
   $('hXp').style.width = (p * 100) + '%';
-  $('hXpT').textContent = `修为 ${fmt(s.exp)} / ${fmt(l.need)}`;
-  $('hDay').textContent = `开服第 ${G.serverDay()} 天${s.speed > 1 ? ` · 加速×${s.speed}` : ''}`;
+  $('hDay').textContent = `开服第${G.serverDay()}天${s.speed > 1 ? ` ×${s.speed}` : ''}`;
 }
 function renderTabs() {
-  $('tabs').innerHTML = UI.TABS.map(t => `<button data-act="tab" data-v="${t}" class="${t === UI.tab ? 'on' : ''}">${Art.nav(t)}<span>${t}</span></button>`).join('');
+  const cur = UI.TAB_OF[UI.tab] || UI.tab;
+  $('tabs').innerHTML = UI.TABS.map(t => `<button data-act="tab" data-v="${t}" class="disc ${t === cur ? 'on' : ''}"><i class="dRim"></i><b>${t[0]}</b><em>${t[1]}</em></button>`).join('');
 }
 
 // ---------- 洞府（整屏场景） ----------
+// 水墨地图页：图 1200×2100，地标按百分比坐标放在图上
+function inkMap(img, inner, over) {
+  return `<div class="ink" id="scene" style="--img:url(${img})"><div class="inkIn" id="inkIn" style="background-image:url(${img})">${inner}</div>${over || ''}</div>`;
+}
+const mark = (x, y, ch, label, act, v, id) => `<button class="mk" style="left:${x}%;top:${y}%" data-act="${act}" ${v != null ? `data-v="${v}"` : ''}><b>${ch}</b><span>${label}</span>${id ? `<i class="dot" id="${id}" hidden></i>` : ''}</button>`;
+function pTown() {
+  return inkMap('assets/town/town.jpg',
+    mark(53, 16, '战', '历练', 'tab', '历练') + mark(28, 34, '府', '洞府', 'tab', '洞府') + mark(50, 49, '录', '存档', 'tab', '存档') +
+    mark(20, 64, '市', '坊市', 'tab', '坊市') + mark(79, 66, '囊', '行囊', 'tab', '行囊') + mark(80, 31, '人', '人物', 'tab', '人物'),
+    '');
+}
 function pDongfu() {
-  const l = G.layer();
-  const motes = Array.from({ length: 14 }, (_, i) => {
-    const x = 50 + (Math.random() - .5) * 80, y = 45 + Math.random() * 40;
-    return `<i class="mote" style="left:${x}%;top:${y}%;--dx:${(50 - x) * 2}px;--dy:${-60 - Math.random() * 80}px;animation-delay:${(i * .37).toFixed(2)}s"></i>`;
+  const s = S(), l = G.layer();
+  const motes = Array.from({ length: 10 }, (_, i) => {
+    const x = 44 + (Math.random() - .5) * 30, y = 50 + Math.random() * 10;
+    return `<i class="mote" style="left:${x}%;top:${y}%;--dx:${(44 - x) * 6}px;--dy:${-60 - Math.random() * 80}px;animation-delay:${(i * .5).toFixed(2)}s"></i>`;
   }).join('');
-  return `<div class="scene" id="scene">
-    <div class="realmTitle"><span id="dRealm">${l.r === '凡人' ? '凡人' : l.r}</span><small id="dLayer">${l.n}</small></div>
-    <div class="aura" id="aura">${Art.aura(0)}</div>${motes}
+  return inkMap('assets/town/dongfu.jpg',
+    mark(27, 27, '聚', '聚灵阵', 'sheet', 'jul') + mark(74, 34, '身', '属性', 'sheet', 'attr') + mark(84, 46, '服', '服丹', 'sheet', 'pill', 'dotPill') +
+    mark(17, 47, '录', '记录', 'sheet', 'log') + mark(20, 70, '丹', '丹房', 'goFurnace', 0) + mark(66, 66, '器', '器室', 'goFurnace', 1) +
+    `<div class="medi" id="medi" style="left:45%;top:50.5%"><div class="aura" id="aura">${Art.aura(0)}</div><div class="mAva">${myAvatar()}</div><div class="mTag" id="mTag">修炼中</div></div>${motes}`,
+    `<div class="inkTitle"><small>道龄 ${G.daoYears()} 年</small>${s.name}的洞府<em><span id="dRealm">${l.r}</span> · <span id="dLayer">${l.n}</span></em></div>
     <div class="feed" id="feed"></div>
-    <div class="side">
-      <button class="seal" data-act="sheet" data-v="pill">${Art.seal('丹', ['#4f8a5f', '#1d3b26'])}服丹<i class="dot" id="dotPill" hidden></i></button>
-      <button class="seal" data-act="sheet" data-v="attr">${Art.seal('身', ['#6a7fb0', '#22304f'])}属性</button>
-      <button class="seal" data-act="sheet" data-v="log">${Art.seal('录', ['#8a6a3a', '#3a2812'])}记录</button>
-    </div>
     <button class="btn gold big breakBtn" id="breakBtn" data-act="sheet" data-v="break" hidden>突 破</button>
     <div class="tickRing" id="tick"></div>
-    <div class="statsBar"><div>每周天<b id="sPer"></b></div><div>吸收率<b id="sAb"></b></div><div>洞府灵气<b id="sLq"></b></div></div>
-  </div>`;
+    <div class="statsBar"><div>每周天<b id="sPer"></b></div><div>吸收率<b id="sAb"></b></div><div>洞府灵气<b id="sLq"></b></div></div>`);
+}
+function shJul() {
+  const l = G.layer();
+  return `<h3>聚灵阵</h3><div class="attrs"><div><span>洞府灵气</span><b>${l.lq}</b></div><div><span>吸收率</span><b>${pct(l.ab)}</b></div><div><span>每周天修为</span><b>+${fmt(G.perTick())}</b></div><div><span>周天</span><b>${CFG.TICK} 秒</b></div></div>
+    <div class="muted" style="margin-top:8px">洞府灵气以后由功法提升。</div>`;
 }
 function liveDongfu() {
   const s = S(), l = G.layer(), p = Math.min(1, s.exp / l.need);
@@ -93,23 +115,15 @@ function liveDongfu() {
   $('dotPill').hidden = !(G.pillLeft() > 0 && REALMS.slice(1, ri(G.realm()) + 1).some(r => s.pills[r].some(n => n > 0)));
   $('feed').innerHTML = s.log.slice(0, 5).map(e => `<div class="${e.cls}">${e.msg}</div>`).join('');
 }
-// 把光环放到场景图里的蒲团上（图 1672×941，蒲团约在 63.4% / 47.7%）
 function placeAura() {
-  const sc = $('scene'), au = $('aura'); if (!sc || !au) return;
-  const vw = sc.clientWidth, vh = sc.clientHeight, k = Math.max(vw / 1672, vh / 941), iw = 1672 * k, ih = 941 * k;
-  const CX = .634, CY = .477;
-  const px = iw > vw ? Math.min(1, Math.max(0, (CX * iw - vw / 2) / (iw - vw))) : .5;
-  sc.style.backgroundPosition = `${px * 100}% center`;
-  const x = CX * iw - (iw - vw) * px, y = CY * ih - (ih - vh) / 2, size = Math.min(320, Math.max(170, .16 * iw));
-  au.style.left = x + 'px'; au.style.top = (y - size * .12) + 'px'; au.style.width = au.style.height = size + 'px';
-  UI.auraY = y - size * .12;
+  const sc = $('scene'), inn = $('inkIn'); if (!sc || !inn) return;
+  // 打开时把画面滚到地标中部
+  if (sc.scrollHeight > sc.clientHeight) sc.scrollTop = (sc.scrollHeight - sc.clientHeight) * .35;
 }
-window.addEventListener('resize', placeAura);
 function floatText(txt) {
-  const sc = $('scene'); if (!sc) return;
+  const m = $('medi'); if (!m) return;
   const f = document.createElement('div'); f.className = 'float'; f.textContent = txt;
-  f.style.left = $('aura').style.left; f.style.top = (UI.auraY - 40) + 'px';
-  sc.appendChild(f); setTimeout(() => f.remove(), 1700);
+  m.appendChild(f); setTimeout(() => f.remove(), 1700);
 }
 
 // 洞府弹层
@@ -487,37 +501,45 @@ function statLine(it) {
   if (d && d.cool) parts.push(`冷却 ${G.treasure(it).cool} 秒`);
   return parts.join('，');
 }
+function bagItems() {
+  const s = S(), out = [], realms = REALMS.slice(1).reverse();
+  for (const r of realms) for (let q = 4; q >= 0; q--) {
+    if (s.pills[r][q]) out.push({ cat: '丹药', t: '修为丹', r, q, n: s.pills[r][q], nm: `${Q_NAMES[q]}品${PILL_XW[r]}`, act: `data-act="stackOpen" data-t="修为丹" data-r="${r}" data-q="${q}"` });
+    if (s.pj[r][q]) out.push({ cat: '丹药', t: '破境丹', r, q, n: s.pj[r][q], nm: `${Q_NAMES[q]}品${PILL_PJ[r]}`, act: `data-act="stackOpen" data-t="破境丹" data-r="${r}" data-q="${q}"` });
+    if (s.yaodan[r][q]) out.push({ cat: '材料', t: '妖丹', r, q, n: s.yaodan[r][q], nm: `${Q_NAMES[q]}品${r}妖丹`, act: `data-act="stackOpen" data-t="妖丹" data-r="${r}" data-q="${q}"` });
+    if (s.shoucai[r][q]) out.push({ cat: '材料', t: '兽材', r, q, n: s.shoucai[r][q], nm: `${Q_NAMES[q]}品${r}兽材`, act: `data-act="stackOpen" data-t="兽材" data-r="${r}" data-q="${q}"` });
+  }
+  const worn = Object.values(s.equip);
+  s.gear.filter(g => !worn.includes(g.id)).forEach(it => out.push({ cat: '装备', t: it.type, r: it.realm, q: it.q, n: 1, nm: G.gearDef(it).name, sub: it.type, act: `data-act="itemOpen" data-v="${it.id}"`, ord: SLOT_ORDER(it) }));
+  if (s.incense) out.push({ cat: '其他', t: '引魔香', r: '练气', q: 3, n: s.incense, nm: '引魔香', act: `data-act="stackOpen" data-t="引魔香" data-r="练气" data-q="3"` });
+  return out;
+}
 function pBag() {
-  const s = S(), cat = UI.bagCat || '丹药';
-  let html = '';
-  const CATS = ['丹药', '材料', '装备', '其他'];
-  html += `<div class="bagTabs">${CATS.map(c => `<button class="${c === cat ? 'on' : ''}" data-act="bagCat" data-v="${c}">${c}</button>`).join('')}</div><div class="card bagCard">`;
-  const cell = (t, r, q, n, nm, act) => `<div class="slot" ${act || ''}>${icon(t, r, q)}<span class="cnt">${n}</span><div class="nm q${q}">${nm}</div></div>`;
-  const realms = REALMS.slice(1).reverse();
-  let body = '';
-  const group = (title, cells) => cells ? `<div class="grp"><div class="grpT">${title}</div><div class="grid">${cells}</div></div>` : '';
-  if (cat === '丹药') for (const r of realms) {
-    let c = '';
-    for (let q = 4; q >= 0; q--) if (s.pills[r][q]) c += cell('修为丹', r, q, s.pills[r][q], `${Q_NAMES[q]}品${PILL_XW[r]}`, `data-act="stackOpen" data-t="修为丹" data-r="${r}" data-q="${q}"`);
-    for (let q = 4; q >= 0; q--) if (s.pj[r][q]) c += cell('破境丹', r, q, s.pj[r][q], `${Q_NAMES[q]}品${PILL_PJ[r]}`, `data-act="stackOpen" data-t="破境丹" data-r="${r}" data-q="${q}"`);
-    body += group(r, c);
+  const s = S(), cat = UI.bagCat || '全部', fr = UI.bagR || '全部', fq = UI.bagQ == null ? -1 : UI.bagQ, srt = UI.bagSort || '境界';
+  const CATS = ['全部', '装备', '丹药', '材料', '其他'];
+  const all = bagItems();
+  let list = all.filter(x => (cat === '全部' || x.cat === cat) && (fr === '全部' || x.r === fr) && (fq < 0 || x.q === fq));
+  const RO = r => -ri(r);
+  if (srt === '品质') list.sort((a, b) => b.q - a.q || RO(a.r) - RO(b.r));
+  else if (srt === '数量') list.sort((a, b) => b.n - a.n);
+  else list.sort((a, b) => RO(a.r) - RO(b.r) || (a.ord ?? 0) - (b.ord ?? 0) || b.q - a.q);
+  const realmsHave = REALMS.slice(1).filter(r => all.some(x => x.r === r && x.cat !== '其他'));
+  const chip = (act, v, cur, label, cls = '') => `<button class="chip ${cls} ${String(v) === String(cur) ? 'on' : ''}" data-act="${act}" data-v="${v}">${label}</button>`;
+  let html = `<div class="bag2">
+    <div class="bTabs2">${CATS.map(c => `<button class="${c === cat ? 'on' : ''}" data-act="bagCat" data-v="${c}">${c}</button>`).join('')}</div>
+    <div class="bFilt">
+      <div class="fRow"><span>境界</span>${chip('bagR', '全部', fr, '全部')}${realmsHave.map(r => chip('bagR', r, fr, r)).join('')}</div>
+      <div class="fRow"><span>品质</span>${chip('bagQ', -1, fq, '全部')}${Q5.map(q => chip('bagQ', q, fq, Q_NAMES[q], 'q' + q)).join('')}</div>
+      <div class="fRow"><span>排序</span>${['境界', '品质', '数量'].map(v => chip('bagSort', v, srt, v)).join('')}</div>
+    </div>
+    <div class="bList">`;
+  let lastR = null;
+  for (const x of list) {
+    if (srt === '境界' && x.r !== lastR && x.cat !== '其他') { html += `<div class="bDiv"><i></i><b>${x.r}</b><i></i></div>`; lastR = x.r; }
+    html += `<div class="bRow qb${x.q}" ${x.act}><div class="bIc">${icon(x.t, x.r, x.q)}</div><div class="bNm q${x.q}">${x.nm}${x.sub ? `<small>${x.r} · ${x.sub}</small>` : ''}</div><div class="bN">x${fmt(x.n)}</div></div>`;
   }
-  if (cat === '材料') for (const r of realms) {
-    let a = '', b = '';
-    for (let q = 4; q >= 0; q--) { if (s.yaodan[r][q]) a += cell('妖丹', r, q, s.yaodan[r][q], `${Q_NAMES[q]}品妖丹`, `data-act="stackOpen" data-t="妖丹" data-r="${r}" data-q="${q}"`); if (s.shoucai[r][q]) b += cell('兽材', r, q, s.shoucai[r][q], `${Q_NAMES[q]}品兽材`, `data-act="stackOpen" data-t="兽材" data-r="${r}" data-q="${q}"`); }
-    body += group(`${r}妖丹`, a) + group(`${r}兽材`, b);
-  }
-  if (cat === '装备') {
-    const list = s.gear.filter(g => !Object.values(s.equip).includes(g.id));
-    for (const r of realms) {
-      const c = list.filter(g => g.realm === r).sort((a, b) => SLOT_ORDER(a) - SLOT_ORDER(b) || b.q - a.q)
-        .map(it => `<div class="slot" data-act="itemOpen" data-v="${it.id}">${icon(it.type, it.realm, it.q)}<div class="nm q${it.q}">${G.gearDef(it).name}</div></div>`).join('');
-      body += group(r, c);
-    }
-  }
-  if (cat === '其他') body += group('货币与道具', cell('灵石', '练气', 2, fmt(s.stone), '灵石') + cell('引魔香', '练气', 3, s.incense, '引魔香', `data-act="stackOpen" data-t="引魔香" data-r="练气" data-q="3"`));
-  const empty = { 丹药: '还没有丹药<br><span class="muted">用妖丹在丹炉炼制</span>', 材料: '还没有材料<br><span class="muted">去历练击杀妖兽</span>', 装备: '没有未穿戴的装备<br><span class="muted">历练取得兽材，到丹炉锻造</span>', 其他: '' };
-  html += (body || `<div class="emptyTip">${empty[cat]}</div>`) + `</div>`;
+  if (!list.length) html += `<div class="emptyTip">${all.length ? '没有符合筛选条件的物品' : '行囊空空<br><span class="muted">去历练击杀妖兽取得妖丹与兽材</span>'}</div>`;
+  html += `</div><div class="bFoot"><span>灵石 <b>${fmt(s.stone)}</b></span><span>共 <b>${list.length}</b> 种物品</span>${(fr !== '全部' || fq >= 0) ? '<button class="inkTag" data-act="bagReset">清除筛选</button>' : ''}</div></div>`;
   return html;
 }
 const SLOT_ORDER = it => ['扇', '剑', '物防甲', '法防甲', '玉佩', '符', '盘', '葫芦', '鼎', '链', '鼓'].indexOf(it.type);
@@ -584,13 +606,15 @@ function pSave() {
 }
 
 // ---------- 渲染 ----------
-const PAGES = { 人物: pChar, 洞府: pDongfu, 历练: pBattle, 丹炉: pFurnace, 行囊: pBag, 坊市: pShop, 存档: pSave };
-const SHEETS = { slotPick: shSlotPick, avatar: () => `<h3>头像</h3><div style="width:120px;margin:6px auto 14px" class="ava big">${myAvatar()}</div><div class="row" style="justify-content:center"><button class="btn gold" data-act="avUp">上传新头像</button><button class="btn ghost" data-act="avDel">恢复默认</button></div><div class="muted" style="text-align:center;margin-top:8px">图片会裁成正方形，保存在存档里</div>`, stack: shStack, recipes: shRecipes, furnInfo: shFurnInfo, furnUp: shFurnUp, craftDone: shCraftDone, maps: shMaps, pill: shPill, attr: shAttr, log: shLog, break: shBreak, craft: shCraft, item: shItem };
+const PAGES = { 城镇: pTown, 人物: pChar, 洞府: pDongfu, 历练: pBattle, 丹炉: pFurnace, 行囊: pBag, 坊市: pShop, 存档: pSave };
+const SHEETS = { jul: shJul, slotPick: shSlotPick, avatar: () => `<h3>头像</h3><div style="width:120px;margin:6px auto 14px" class="ava big">${myAvatar()}</div><div class="row" style="justify-content:center"><button class="btn gold" data-act="avUp">上传新头像</button><button class="btn ghost" data-act="avDel">恢复默认</button></div><div class="muted" style="text-align:center;margin-top:8px">图片会裁成正方形，保存在存档里</div>`, stack: shStack, recipes: shRecipes, furnInfo: shFurnInfo, furnUp: shFurnUp, craftDone: shCraftDone, maps: shMaps, pill: shPill, attr: shAttr, log: shLog, break: shBreak, craft: shCraft, item: shItem };
 function render() {
   if (!S()) return;
   document.body.classList.toggle('ti', S().path === '体修');
-  document.body.classList.toggle('home', UI.tab === '洞府' || UI.tab === '丹炉' || UI.tab === '人物' || (UI.tab === '历练' && !!S().battle));
+  document.body.classList.toggle('bagpg', UI.tab === '行囊');
+  document.body.classList.toggle('home', UI.tab === '洞府' || UI.tab === '城镇' || UI.tab === '丹炉' || UI.tab === '人物' || (UI.tab === '历练' && !!S().battle));
   document.body.classList.toggle('char', UI.tab === '人物');
+  document.body.classList.toggle('inkpg', UI.tab === '洞府' || UI.tab === '城镇');
   renderTop(); renderTabs();
   $('panel').innerHTML = PAGES[UI.tab]();
   if (UI.tab === '存档') $('file').onchange = onFile;
@@ -671,6 +695,10 @@ document.addEventListener('click', e => {
     case 'stopCraft': G.stopCraft(UI.forge ? 'forge' : 'alch'); break;
     case 'collect': G.collectCraft(UI.forge ? 'forge' : 'alch'); UI.sheet = null; break;
     case 'bagCat': UI.bagCat = d.v; break;
+    case 'bagR': UI.bagR = d.v; break;
+    case 'bagQ': UI.bagQ = +d.v; break;
+    case 'bagSort': UI.bagSort = d.v; break;
+    case 'bagReset': UI.bagR = '全部'; UI.bagQ = -1; break;
     case 'stackOpen': UI.sheet = { kind: 'stack', t: d.t, r: d.r, q: +d.q }; renderSheet(); return;
     case 'eatStack': G.eatPill(UI.sheet.r, UI.sheet.q); break;
     case 'goFurnace': UI.forge = d.v === '1'; UI.tab = '丹炉'; UI.sheet = { kind: 'recipes' }; render(); return;

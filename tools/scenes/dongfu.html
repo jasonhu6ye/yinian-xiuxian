@@ -1,0 +1,52 @@
+<!doctype html><html><body style="margin:0;background:#000"><canvas id="c" width="1200" height="2100"></canvas><script>
+// 洞府场景：程序绘制的水墨山城（原创）
+const c=document.getElementById('c'),x=c.getContext('2d'),W=1200,H=2100;
+let sd=23;const R=()=>(sd=(sd*16807)%2147483647)/2147483647;
+function noise1(seed){const p=[];for(let i=0;i<64;i++)p.push(R());return t=>{t=Math.abs(t)*8;const i=Math.floor(t),f=t-i,a=p[i%64],b=p[(i+1)%64];const u=f*f*(3-2*f);return a+(b-a)*u}}
+// 宣纸底
+const g=x.createLinearGradient(0,0,0,H);g.addColorStop(0,'#c9d0d2');g.addColorStop(.35,'#e4e6e2');g.addColorStop(.7,'#e8e4da');g.addColorStop(1,'#cdd3d2');x.fillStyle=g;x.fillRect(0,0,W,H);
+for(let i=0;i<9000;i++){x.fillStyle=`rgba(${90+R()*60|0},${90+R()*50|0},70,${R()*.05})`;x.fillRect(R()*W,R()*H,1+R()*3,1+R()*3);}
+// 远山
+function ridge(base,amp,freq,col,alpha,seedn,peaks){const n1=noise1(),n2=noise1();x.save();x.beginPath();x.moveTo(0,H);
+  const pts=[];for(let X=0;X<=W;X+=4){let y=base-amp*(n1(X/W*freq)*.7+n2(X/W*freq*3)*.3);for(const p of peaks||[]){const d=(X-p[0])/p[2];y-=p[1]*Math.exp(-d*d);}pts.push([X,y]);x.lineTo(X,y);}
+  x.lineTo(W,H);x.closePath();const gg=x.createLinearGradient(0,base-amp-400,0,base+500);gg.addColorStop(0,col.replace('A',alpha));gg.addColorStop(.45,col.replace('A',alpha*.55));gg.addColorStop(1,col.replace('A',0));x.fillStyle=gg;x.fill();
+  // 皴笔
+  x.strokeStyle=col.replace('A',alpha*1.2);x.lineWidth=2.2;x.beginPath();pts.forEach((p,i)=>i?x.lineTo(p[0],p[1]):x.moveTo(p[0],p[1]));x.stroke();
+  for(let k=0;k<pts.length;k+=6){const p=pts[k];if(R()<.5)continue;x.strokeStyle=col.replace('A',alpha*.5*R());x.lineWidth=1+R()*2;x.beginPath();x.moveTo(p[0],p[1]);x.quadraticCurveTo(p[0]+(R()-.5)*30,p[1]+40,p[0]+(R()-.5)*50,p[1]+80+R()*120);x.stroke();}
+  x.restore();return pts;}
+function mist(y,h,a){const gg=x.createLinearGradient(0,y-h,0,y+h);gg.addColorStop(0,'rgba(232,230,218,0)');gg.addColorStop(.5,`rgba(232,230,218,${a})`);gg.addColorStop(1,'rgba(232,230,218,0)');x.fillStyle=gg;x.fillRect(0,y-h,W,h*2);}
+function pine(X,Y,s,a){x.save();x.translate(X,Y);x.scale(s,s);x.strokeStyle=`rgba(45,45,40,${a})`;x.lineWidth=3;x.beginPath();x.moveTo(0,0);x.quadraticCurveTo(-6,-40,4,-90);x.stroke();
+  for(let i=0;i<5;i++){const yy=-30-i*14,w=40-i*6;x.fillStyle=`rgba(40,48,40,${a*.8})`;x.beginPath();x.ellipse(2+(i%2?8:-8),yy,w,7,(i%2?.15:-.15),0,7);x.fill();}x.restore();}
+function roof(X,Y,w,h,a,tiers){x.save();x.translate(X,Y);for(let t=0;t<(tiers||1);t++){const ww=w*(1-t*.22),yy=-t*h*1.1;
+  x.fillStyle=`rgba(70,72,68,${a})`;x.beginPath();x.moveTo(-ww/2-ww*.12,yy);x.quadraticCurveTo(-ww/2,yy-h*.15,-ww/2+ww*.08,yy-h*.5);x.lineTo(ww/2-ww*.08,yy-h*.5);x.quadraticCurveTo(ww/2,yy-h*.15,ww/2+ww*.12,yy);x.quadraticCurveTo(0,yy-h*.25,-ww/2-ww*.12,yy);x.fill();
+  x.fillStyle=`rgba(150,140,120,${a*.6})`;x.fillRect(-ww/2+ww*.1,yy,ww*.8,h*.55);x.strokeStyle=`rgba(60,58,52,${a})`;x.lineWidth=1.5;for(let k=0;k<5;k++){const xx=-ww/2+ww*.1+k*ww*.2;x.beginPath();x.moveTo(xx,yy);x.lineTo(xx,yy+h*.55);x.stroke();}}
+  x.restore();}
+function branch(X,Y,a,len,w,d){if(d>6||len<10)return;const ex=X+Math.cos(a)*len,ey=Y+Math.sin(a)*len;x.strokeStyle='rgba(40,34,30,.85)';x.lineWidth=w;x.lineCap='round';x.beginPath();x.moveTo(X,Y);x.quadraticCurveTo((X+ex)/2+(R()-.5)*20,(Y+ey)/2+(R()-.5)*20,ex,ey);x.stroke();
+  if(d>1)for(let k=0;k<3;k++){if(R()<.6){const bx=X+(ex-X)*R(),by=Y+(ey-Y)*R();x.fillStyle=`rgba(${190+R()*40|0},${40+R()*40|0},${50+R()*30|0},.85)`;x.beginPath();x.arc(bx+(R()-.5)*18,by+(R()-.5)*18,4+R()*6,0,7);x.fill();}}
+  branch(ex,ey,a-.35-R()*.3,len*.72,w*.66,d+1);if(R()<.85)branch(ex,ey,a+.3+R()*.3,len*.62,w*.6,d+1);}
+
+// 远景：雾中高崖 + 瀑布
+ridge(560,140,2,'rgba(140,150,150,A)',.30,1,[[150,520,140],[1060,560,150]]);
+for(let w of [[170,300],[1040,280],[620,380]]){x.save();for(let i=0;i<50;i++){x.strokeStyle=`rgba(252,252,248,${.12+R()*.3})`;x.lineWidth=1+R()*4;const X=w[0]+R()*60-30;x.beginPath();x.moveTo(X,w[1]);x.bezierCurveTo(X+(R()-.5)*10,w[1]+300,X+(R()-.5)*20,w[1]+600,X+(R()-.5)*30,w[1]+820);x.stroke();}x.restore();}
+mist(900,200,.75);
+// 右侧楼阁群（宝阁）
+ridge(1250,60,2,'rgba(110,112,108,A)',.42,2,[[900,420,170]]);
+roof(860,820,180,60,.6,4);roof(1050,1000,120,40,.5,2);
+// 中央悬石（打坐处）
+x.save();x.fillStyle='rgba(90,96,100,.55)';x.beginPath();x.moveTo(400,1080);x.quadraticCurveTo(470,1040,560,1050);x.quadraticCurveTo(640,1060,650,1090);x.quadraticCurveTo(600,1130,560,1300);x.quadraticCurveTo(520,1420,500,1300);x.quadraticCurveTo(470,1140,400,1080);x.fill();x.restore();
+mist(1250,120,.6);
+// 左下丹房（葫芦形塔）
+roof(240,1560,150,50,.65,3);x.fillStyle='rgba(120,116,104,.55)';x.beginPath();x.ellipse(240,1640,120,70,0,0,7);x.fill();
+// 右下器室大殿
+ridge(1500,40,2,'rgba(120,115,105,A)',.32,3,[[800,100,300]]);
+roof(800,1560,420,90,.7,2);roof(1080,1620,200,60,.6,1);
+mist(1720,110,.8);
+// 池塘与荷叶
+const lg=x.createLinearGradient(0,1760,0,H);lg.addColorStop(0,'rgba(170,185,190,.5)');lg.addColorStop(1,'rgba(90,105,110,.6)');x.fillStyle=lg;x.fillRect(0,1760,W,H-1760);
+for(let i=0;i<70;i++){x.strokeStyle=`rgba(250,250,245,${R()*.35})`;x.lineWidth=1;const X=R()*W,Y=1770+R()*320;x.beginPath();x.moveTo(X,Y);x.lineTo(X+30+R()*90,Y);x.stroke();}
+for(let i=0;i<14;i++){const X=R()*W,Y=1880+R()*200,r=30+R()*40;x.fillStyle=`rgba(40,52,48,${.5+R()*.3})`;x.beginPath();x.ellipse(X,Y,r,r*.35,0,.3,Math.PI*2);x.lineTo(X,Y);x.fill();}
+// 石灯
+x.fillStyle='rgba(50,48,44,.7)';x.fillRect(210,1900,24,90);roof(222,1900,110,40,.8,1);x.fillStyle='rgba(255,200,90,.65)';x.fillRect(196,1910,52,40);
+branch(1230,2080,-2.4,200,14,0);
+const v=x.createRadialGradient(W/2,H/2,H*.35,W/2,H/2,H*.75);v.addColorStop(0,'rgba(0,0,0,0)');v.addColorStop(1,'rgba(40,45,50,.3)');x.fillStyle=v;x.fillRect(0,0,W,H);
+</script></body></html>
