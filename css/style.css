@@ -450,3 +450,21 @@ body.home #top { z-index: 5; }
 .inkb { width: 50px; height: 50px; font-size: 18px; line-height: 18px; }
 .zhen { width: min(80vw, 54vh, 420px); }
 .bf2 .stage { width: min(100%, 560px); }
+/* 炼制数量与进度 */
+.qty { display: flex; align-items: center; justify-content: center; gap: 6px; margin-top: 6px; }
+.qty span { font: 16px var(--title); color: #5a3f1f; margin-right: 4px; }
+.qty button { min-width: 36px; height: 32px; border-radius: 6px; border: 1px solid var(--line); background: #fffaf0; font: 700 13px sans-serif; color: #5a3f1f; cursor: pointer; }
+.qty b { min-width: 44px; text-align: center; font: 24px var(--title); color: #8a2a14; }
+.jobP { position: absolute; left: 50%; transform: translateX(-50%); bottom: 34px; z-index: 4; width: min(88%, 420px); padding: 10px 14px; border-radius: 8px;
+  background: rgba(16,13,9,.88); border: 1px solid rgba(240,215,154,.55); box-shadow: 0 4px 16px rgba(0,0,0,.6); color: #f6ecd4; }
+.jt { display: flex; justify-content: space-between; align-items: center; font-size: 13px; }
+.jt #jName { font: 17px var(--title); letter-spacing: 1px; color: var(--gold2); }
+.jt .chipb { flex: none; padding: 2px 12px; font-size: 14px; }
+.jbar { position: relative; height: 16px; margin: 8px 0; border-radius: 8px; background: rgba(255,255,255,.08); border: 1px solid rgba(240,215,154,.45); overflow: hidden; }
+.jbar i { display: block; height: 100%; background: linear-gradient(90deg, #c0501a, #ffb040, #fff0b0); box-shadow: 0 0 10px #ffb040; transition: width 1s linear; }
+.jbar span { position: absolute; inset: 0; text-align: center; font: 700 11px/16px sans-serif; text-shadow: 0 1px 2px #000; }
+.bigF.brewing .bigsv { filter: drop-shadow(0 10px 30px rgba(0,0,0,.6)) drop-shadow(0 0 36px rgba(255,170,60,.75)); }
+.bigF.brewing .ffire { animation-duration: .25s; }
+.plaque.glow { animation: pulse 1.6s ease-in-out infinite; color: #ffe9a0; }
+.qty b { font: 700 22px sans-serif; }
+.jobP { bottom: 58px; }

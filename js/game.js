@@ -27,6 +27,7 @@ function newState(name, path) {
     equip: { 武器: null, 防具: null, 饰品: null, 法宝1: null, 法宝2: null, 法宝3: null },
     unlocked: {},            // 已购买的丹方 / 图纸
     furnace: { alch: 1, forge: 1 },
+    jobs: { alch: null, forge: null }, // 正在炼制的炉子
     pity: { alch: 0, forge: 0 },
     pillDay: '', pillUsed: 0,
     incense: CFG.INCENSE_GIFT, incenseUntil: 0,
@@ -167,33 +168,56 @@ const G = {
     if (rnd() < CRAFT_FAIL[inQ]) return { fail: true };
     return { q: rollQ(FURNACE_P[s.furnace[which] - 1]) };
   },
-  // kind: '修为' | '破境'；realm = 妖丹境界
-  alchemy(realm, kind, inQ) {
-    const s = this.s, N = CFG.MAT_PER_CRAFT;
-    if (!s.unlocked[this.recipeKey('pill', realm, kind)]) return this.log('还没有这张丹方', 'bad');
-    if (s.yaodan[realm][inQ] < N) return this.log(`${Q_NAMES[inQ]}品${realm}妖丹不足 ${N} 个`, 'bad');
-    const target = kind === '破境' ? REALMS[ri(realm) + 1] : realm;
-    if (kind === '破境' && !PILL_PJ[target]) return;
-    s.yaodan[realm][inQ] -= N;
-    const r = this.craftRoll('alch', inQ);
-    s.pity.alch += PITY_GAIN[inQ];
-    if (r.fail) return this.log(`炼丹失败，${N} 个妖丹化为灰烬`, 'bad');
-    const name = kind === '破境' ? PILL_PJ[target] : PILL_XW[realm];
-    (kind === '破境' ? s.pj[target] : s.pills[realm])[r.q]++;
-    this.log(`${r.pity ? '【保底】' : ''}炼成${Q_NAMES[r.q]}品${name}`, r.q >= 3 ? 'gold' : 'good');
+  // ---------- 炼制（需要时间，离线也继续） ----------
+  // which: 'alch' | 'forge'；type: 炼丹为 '修为'|'破境'，锻造为装备类型；realm = 材料境界
+  craftTime(realm) { return CRAFT_TIME[realm] || 60; },
+  startCraft(which, realm, type, inQ, n) {
+    const s = this.s, N = CFG.MAT_PER_CRAFT, mats = which === 'alch' ? s.yaodan : s.shoucai;
+    if (!s.jobs) s.jobs = { alch: null, forge: null };
+    if (s.jobs[which] && !s.jobs[which].finished) return this.log('炉中还有未完成的炼制', 'bad');
+    if (!s.unlocked[this.recipeKey(which === 'alch' ? 'pill' : 'gear', realm, type)]) return this.log(which === 'alch' ? '还没有这张丹方' : '还没有这张图纸', 'bad');
+    if (which === 'alch' && type === '破境' && !PILL_PJ[REALMS[ri(realm) + 1]]) return;
+    n = Math.max(1, Math.min(n, Math.floor(mats[realm][inQ] / N)));
+    if (mats[realm][inQ] < N) return this.log(`${Q_NAMES[inQ]}品${realm}${which === 'alch' ? '妖丹' : '兽材'}不足 ${N} 个`, 'bad');
+    mats[realm][inQ] -= N * n;
+    s.jobs[which] = { realm, type, q: inQ, total: n, done: 0, t: 0, per: this.craftTime(realm), res: [0, 0, 0, 0, 0], fail: 0, items: [], finished: false };
+    this.log(`开始${which === 'alch' ? '炼制' : '锻造'} ${n} 炉`, '');
+    return true;
   },
-  forge(realm, type, inQ) {
-    const s = this.s, N = CFG.MAT_PER_CRAFT;
-    if (!s.unlocked[this.recipeKey('gear', realm, type)]) return this.log('还没有这张图纸', 'bad');
-    if (s.shoucai[realm][inQ] < N) return this.log(`${Q_NAMES[inQ]}品${realm}兽材不足 ${N} 个`, 'bad');
-    s.shoucai[realm][inQ] -= N;
-    const r = this.craftRoll('forge', inQ);
-    s.pity.forge += PITY_GAIN[inQ];
-    if (r.fail) return this.log(`锻造失败，${N} 个兽材损毁`, 'bad');
-    const it = { id: s.nextId++, realm, type, q: r.q };
-    s.gear.push(it);
-    this.log(`${r.pity ? '【保底】' : ''}锻造出${Q_NAMES[r.q]}品${this.gearDef(it).name}`, r.q >= 3 ? 'gold' : 'good');
+  stopCraft(which) { // 停炉：退回还没炼完的材料
+    const s = this.s, j = s.jobs && s.jobs[which]; if (!j || j.finished) return;
+    const left = j.total - j.done, mats = which === 'alch' ? s.yaodan : s.shoucai;
+    mats[j.realm][j.q] += left * CFG.MAT_PER_CRAFT;
+    j.total = j.done; j.finished = true;
+    this.log(`停炉，退回 ${left * CFG.MAT_PER_CRAFT} 个材料`, '');
   },
+  craftOne(which, j, quiet) {
+    const s = this.s, N = CFG.MAT_PER_CRAFT;
+    const r = this.craftRoll(which, j.q);
+    s.pity[which] += PITY_GAIN[j.q];
+    if (r.fail) { j.fail++; if (!quiet) this.log(which === 'alch' ? `炸炉，${N} 个妖丹化为灰烬` : `锻造失败，${N} 个兽材损毁`, 'bad'); return; }
+    j.res[r.q]++;
+    if (which === 'alch') {
+      const target = j.type === '破境' ? REALMS[ri(j.realm) + 1] : j.realm;
+      (j.type === '破境' ? s.pj[target] : s.pills[j.realm])[r.q]++;
+      if (r.q >= 3 || r.pity) this.log(`${r.pity ? '【保底】' : ''}炼成${Q_NAMES[r.q]}品${j.type === '破境' ? PILL_PJ[target] : PILL_XW[j.realm]}`, 'gold');
+    } else {
+      const it = { id: s.nextId++, realm: j.realm, type: j.type, q: r.q };
+      s.gear.push(it); j.items.push(it.id);
+      if (r.q >= 3 || r.pity) this.log(`${r.pity ? '【保底】' : ''}锻造出${Q_NAMES[r.q]}品${this.gearDef(it).name}`, 'gold');
+    }
+  },
+  craftStep(quiet) {
+    const s = this.s; if (!s.jobs) return;
+    for (const which of ['alch', 'forge']) {
+      const j = s.jobs[which]; if (!j || j.finished) continue;
+      if (++j.t >= j.per) {
+        j.t = 0; j.done++; this.craftOne(which, j, quiet);
+        if (j.done >= j.total) { j.finished = true; this.log(`${which === 'alch' ? '丹炉' : '锻造炉'}出炉：成功 ${j.total - j.fail} 炉${j.fail ? `，失败 ${j.fail} 炉` : ''}`, 'good'); }
+      }
+    }
+  },
+  collectCraft(which) { if (this.s.jobs) this.s.jobs[which] = null; },
 
   // ---------- 装备 ----------
   slotsFor(item) {
@@ -317,6 +341,7 @@ const G = {
     s.tickAcc++;
     if (s.tickAcc >= CFG.TICK) { s.tickAcc = 0; this.addExp(this.perTick()); }
     this.battleStep(quiet);
+    this.craftStep(quiet);
   },
   // 追帧：返回本次推进的秒数（离线时上限 28 小时）
   catchUp() {

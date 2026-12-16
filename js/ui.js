@@ -331,10 +331,31 @@ function pFurnace() {
     <button class="rbtn l" data-act="sheet" data-v="furnInfo"><b>?</b><span>说明</span></button>
     <button class="rbtn r" data-act="sheet" data-v="furnUp"><b>升</b><span>升炉</span></button>
     <div class="bigF" id="bigF">${embers}<i class="smoke s1"></i><i class="smoke s2"></i><i class="smoke s3"></i>${Art.bigFurnace(which)}</div>
-    <div class="tipBub">${tips[Math.floor(Math.random() * tips.length)]}</div>
-    <button class="plaque" data-act="sheet" data-v="recipes">${forge ? '选择图纸' : '选择丹方'}</button>
+    <div class="tipBub" id="tipBub">${tips[Math.floor(Math.random() * tips.length)]}</div>
+    <div id="jobBox"></div>
     <div class="rHint">炉子阶数越高，出好品质的概率越高</div>
   </div>`;
+}
+function liveFurnace() {
+  const box = $('jobBox'); if (!box) return;
+  const which = UI.forge ? 'forge' : 'alch', info = jobInfo(which), f = $('bigF');
+  const state = !info ? 'idle' : info.j.finished ? 'done' : 'run';
+  if (f) f.classList.toggle('brewing', state === 'run');
+  $('tipBub').style.visibility = state === 'idle' ? 'visible' : 'hidden';
+  if (state === 'idle') { if (box.dataset.st !== 'idle') box.innerHTML = `<button class="plaque" data-act="sheet" data-v="recipes">${UI.forge ? '选择图纸' : '选择丹方'}</button>`; }
+  else if (state === 'done') {
+    if (box.dataset.st !== 'done') { box.innerHTML = `<button class="plaque glow" data-act="sheet" data-v="craftDone">出 炉</button>`; if (box.dataset.st === 'run' && !UI.sheet) { UI.sheet = { kind: 'craftDone' }; renderSheet(); } }
+  } else {
+    const j = info.j, all = j.total * j.per, el = j.done * j.per + j.t;
+    if (box.dataset.st !== 'run') box.innerHTML = `<div class="jobP"><div class="jt"><span id="jName"></span><span id="jLeft"></span></div><div class="jbar"><i id="jBar"></i><span id="jPct"></span></div>
+      <div class="jt"><span id="jCnt"></span><button class="chipb red" data-act="stopCraft">停炉</button></div></div>`;
+    $('jName').textContent = `正在${which === 'alch' ? '炼制' : '锻造'} ${info.name}`;
+    $('jLeft').textContent = `剩余 ${timeStr(all - el)}`;
+    $('jBar').style.width = (el / all * 100) + '%';
+    $('jPct').textContent = `本炉 ${Math.floor(j.t / j.per * 100)}%`;
+    $('jCnt').textContent = `第 ${Math.min(j.done + 1, j.total)} / ${j.total} 炉 · 已成 ${j.done - j.fail}${j.fail ? ` · 失败 ${j.fail}` : ''}`;
+  }
+  box.dataset.st = state;
 }
 function shRecipes() {
   const s = S(), forge = UI.forge, list = craftables(forge);
@@ -365,14 +386,6 @@ function shFurnUp() {
     ${next ? `<div class="sub">升级后</div><div class="probs">${next.map((v, q) => v ? `<i style="width:${v}%;background:${QC[q]}"></i>` : '').join('')}</div><div class="plabels">${next.map((v, q) => `<span class="q${q}">${Q_NAMES[q]}${v}%</span>`).join('')}</div>
     <div style="text-align:center;margin-top:14px">${stoneTx(FURNACE_COST[lv])}　<button class="btn gold" data-act="upf" data-v="${which}" ${s.stone < FURNACE_COST[lv] ? 'disabled' : ''}>升 级</button></div>` : '<div class="emptyTip">已升到最高阶</div>'}`;
 }
-function shCraftRes() {
-  const { c, res } = UI.sheet;
-  const ic = res.fail ? `<div class="ash"></div>` : icon(c.iconT, c.iconR, res.q);
-  return `<h3>${res.fail ? (c.kind === 'pill' ? '炸炉' : '锻毁') : (c.kind === 'pill' ? '丹成' : '器成')}</h3>
-    <div class="resBig ${res.fail ? 'bad' : 'q' + res.q}">${ic}</div>
-    <div class="result ${res.fail ? 'bad' : 'q' + res.q}">${res.msg}</div>
-    <div class="row" style="justify-content:center"><button class="btn gold" data-act="craftAgain">再来一炉</button><button class="btn ghost" data-act="sheet" data-v="recipes">换${c.kind === 'pill' ? '丹方' : '图纸'}</button></div>`;
-}
 function shCraft() {
   const s = S(), c = UI.sheet.c, forge = c.kind === 'gear', mats = (forge ? s.shoucai : s.yaodan)[c.realm], N = CFG.MAT_PER_CRAFT;
   const matName = forge ? '兽材' : '妖丹';
@@ -381,14 +394,30 @@ function shCraft() {
   let desc;
   if (!forge) desc = c.type === '修为' ? `服用后增加修为（白品 +${fmt(pillValue(c.realm, 0))}，每高一品翻倍）` : `突破到${c.iconR}时服用，提高成功率`;
   else { const it = { realm: c.realm, type: c.type, q: 2 }; desc = `${c.type} · 蓝品：${statLine(it)}`; }
-  const res = UI.sheet.res;
+  const which = forge ? 'forge' : 'alch', job = s.jobs && s.jobs[which], busy = job && !job.finished;
+  const max = Math.floor(mats[q] / N); if (UI.sheet.n == null || UI.sheet.n > max) UI.sheet.n = Math.max(1, max); if (UI.sheet.n < 1) UI.sheet.n = 1;
+  const n = UI.sheet.n, per = G.craftTime(c.realm);
   return `<h3>${c.name}</h3>
-    <div class="dHead">${icon(c.iconT, c.iconR, res && !res.fail ? res.q : 2)}<div><b>${c.name}</b><div class="muted">${desc}</div></div></div>
+    <div class="dHead">${icon(c.iconT, c.iconR, 2)}<div><b>${c.name}</b><div class="muted">${desc}</div></div></div>
     <div class="sub">所需材料：同品质${c.realm}${matName} ×${N}</div>
     <div class="grid g5">${Q5.map(x => `<div class="slot ${x === q ? 'sel' : ''}" data-act="craftQ" data-v="${x}">${icon(matName, c.realm, x)}<div class="nm q${x}">${Q_NAMES[x]}品</div><div class="${mats[x] >= N ? 'have' : 'lack'}">${mats[x]}/${N}</div></div>`).join('')}</div>
     <div class="muted" style="text-align:center;margin:8px 0">${CRAFT_FAIL[q] ? `${Q_NAMES[q]}品材料失败率 ${pct(CRAFT_FAIL[q])}，失败会损耗材料` : `${Q_NAMES[q]}品材料不会失败`}</div>
-    ${res ? `<div class="result ${res.fail ? 'bad' : 'q' + res.q}">${res.msg}</div>` : ''}
-    <div style="text-align:center"><button class="btn gold big" data-act="craftGo" ${ok ? '' : 'disabled'}>${forge ? '锻 造' : '炼 制'}</button></div>`;
+    <div class="qty"><span>数量</span><button data-act="craftN" data-v="-10">-10</button><button data-act="craftN" data-v="-1">-</button><b>${max ? n : 0}</b><button data-act="craftN" data-v="1">+</button><button data-act="craftN" data-v="10">+10</button><button data-act="craftN" data-v="max">最大</button></div>
+    <div class="muted" style="text-align:center;margin:6px 0 10px">消耗 ${max ? n * N : N} 个材料 · 每炉 ${timeStr(per)} · 共需 ${timeStr(per * (max ? n : 1))}</div>
+    <div style="text-align:center">${busy ? '<div class="lack" style="margin-bottom:6px">炉中正在炼制，完成后才能开新炉</div>' : ''}<button class="btn gold big" data-act="craftGo" ${max && !busy ? '' : 'disabled'}>${forge ? '开始锻造' : '开始炼制'}</button></div>`;
+}
+function jobInfo(which) {
+  const j = S().jobs && S().jobs[which]; if (!j) return null;
+  if (which === 'alch') { const to = REALMS[ri(j.realm) + 1]; return { j, name: j.type === '破境' ? PILL_PJ[to] : PILL_XW[j.realm], iconT: j.type === '破境' ? '破境丹' : '修为丹', iconR: j.type === '破境' ? to : j.realm }; }
+  return { j, name: G.gearDef({ realm: j.realm, type: j.type }).name, iconT: j.type, iconR: j.realm };
+}
+function shCraftDone() {
+  const which = UI.forge ? 'forge' : 'alch', info = jobInfo(which); if (!info) { UI.sheet = null; return ''; }
+  const { j, name, iconT, iconR } = info, ok = j.total - j.fail;
+  return `<h3>${which === 'alch' ? '丹成' : '器成'}</h3>
+    <div class="muted" style="text-align:center">${name} · 共 ${j.total} 炉，成功 ${ok} 炉${j.fail ? `，失败 ${j.fail} 炉` : ''}</div>
+    <div class="grid g5" style="margin-top:10px">${Q5.slice().reverse().filter(q => j.res[q]).map(q => `<div class="slot">${icon(iconT, iconR, q)}<span class="cnt">${j.res[q]}</span><div class="nm q${q}">${Q_NAMES[q]}品</div></div>`).join('') || '<div class="emptyTip" style="grid-column:1/-1">全部失败了</div>'}</div>
+    <div style="text-align:center;margin-top:14px"><button class="btn gold big" data-act="collect">收 取</button></div>`;
 }
 
 // ---------- 行囊 ----------
@@ -502,7 +531,7 @@ function pSave() {
 
 // ---------- 渲染 ----------
 const PAGES = { 洞府: pDongfu, 历练: pBattle, 丹炉: pFurnace, 行囊: pBag, 坊市: pShop, 存档: pSave };
-const SHEETS = { stack: shStack, recipes: shRecipes, furnInfo: shFurnInfo, furnUp: shFurnUp, craftRes: shCraftRes, maps: shMaps, pill: shPill, attr: shAttr, log: shLog, break: shBreak, craft: shCraft, item: shItem };
+const SHEETS = { stack: shStack, recipes: shRecipes, furnInfo: shFurnInfo, furnUp: shFurnUp, craftDone: shCraftDone, maps: shMaps, pill: shPill, attr: shAttr, log: shLog, break: shBreak, craft: shCraft, item: shItem };
 function render() {
   if (!S()) return;
   document.body.classList.toggle('ti', S().path === '体修');
@@ -529,6 +558,7 @@ function live(first) {
     liveDongfu();
   }
   if (UI.tab === '历练') liveBattle();
+  if (UI.tab === '丹炉') liveFurnace();
   if (UI.sheet && (UI.sheet.kind === 'log' || UI.sheet.kind === 'break') && !first) renderSheet();
   UI.prev.layer = s.layer; UI.prev.exp = s.exp; UI.prev.tick = s.tickAcc;
 }
@@ -568,18 +598,16 @@ document.addEventListener('click', e => {
     case 'sheet': UI.sheet = { kind: d.v }; if (d.v === 'break') UI.pjSel = []; renderSheet(); return;
     case 'seg': UI.forge = d.v === '1'; break;
     case 'craftOpen': UI.sheet = { kind: 'craft', c: craftables(UI.forge)[+d.v] }; renderSheet(); return;
-    case 'craftQ': UI.sheet.q = +d.v; UI.sheet.res = null; renderSheet(); return;
+    case 'craftQ': UI.sheet.q = +d.v; UI.sheet.n = null; renderSheet(); return;
     case 'craftGo': {
-      const c = UI.sheet.c, q = UI.sheet.q, n0 = s.log[0];
-      if (c.kind === 'pill') G.alchemy(c.realm, c.type, q); else G.forge(c.realm, c.type, q);
-      const e0 = s.log[0]; if (!e0 || e0 === n0) { renderSheet(); return; }
-      const m = e0.msg.match(/([白绿蓝紫金])品/), res = { msg: e0.msg, fail: e0.cls === 'bad', q: m ? Q_NAMES.indexOf(m[1]) : 2 };
-      save(); UI.sheet = null; render();
-      const f = $('bigF'); if (f) f.classList.add('brew');
-      setTimeout(() => { UI.sheet = { kind: 'craftRes', c, q, res }; renderSheet(); if ($('bigF')) $('bigF').classList.remove('brew'); }, 1300);
-      return;
+      const c = UI.sheet.c, which = c.kind === 'pill' ? 'alch' : 'forge';
+      if (G.startCraft(which, c.realm, c.type, UI.sheet.q, UI.sheet.n || 1)) UI.sheet = null;
+      break;
     }
-    case 'craftAgain': UI.sheet = { kind: 'craft', c: UI.sheet.c, q: UI.sheet.q }; renderSheet(); return;
+    case 'craftN': { const c = UI.sheet.c, mats = (c.kind === 'gear' ? s.shoucai : s.yaodan)[c.realm], max = Math.floor(mats[UI.sheet.q] / CFG.MAT_PER_CRAFT);
+      UI.sheet.n = d.v === 'max' ? max : Math.max(1, Math.min(max, (UI.sheet.n || 1) + +d.v)); renderSheet(); return; }
+    case 'stopCraft': G.stopCraft(UI.forge ? 'forge' : 'alch'); break;
+    case 'collect': G.collectCraft(UI.forge ? 'forge' : 'alch'); UI.sheet = null; break;
     case 'bagCat': UI.bagCat = d.v; break;
     case 'stackOpen': UI.sheet = { kind: 'stack', t: d.t, r: d.r, q: +d.q }; renderSheet(); return;
     case 'eatStack': G.eatPill(UI.sheet.r, UI.sheet.q); break;
