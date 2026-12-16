@@ -284,7 +284,9 @@ document.addEventListener('click', e => {
     case 'imp': { const u = Save.importCode($('code').value); if (!u) return alertBox('存档码无效或已损坏'); loadState(u.state, '已用存档码导入存档'); return; }
     case 'speed': s.speed = +d.v; s.lastReal = Date.now(); break;
     case 'reset':
-      if (!confirm('确定删除存档重新开始吗？会先自动下载一份存档文件。')) return;
+      $('modalCard').innerHTML = `<p>确定删除存档重新开始吗？会先自动下载一份存档文件。</p><div class="row"><button class="btn" data-act="resetYes" style="background:var(--bad);border-color:var(--bad)">删除并重新开始</button><button class="btn ghost" data-act="closeModal">取消</button></div>`;
+      $('modal').classList.remove('hidden'); return;
+    case 'resetYes':
       Save.download(s); Save.wipe(); G.s = null; setTimeout(() => location.reload(), 800); return;
   }
   save(); render(true);
