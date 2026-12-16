@@ -1,0 +1,220 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>html,body{margin:0;background:#000}canvas{display:block}</style></head><body>
+<canvas id="c"></canvas>
+<script>
+// 一念修仙：地图场景绘制器（用 headless Chrome 截图导出，见 render.sh）
+const W = 1280, H = 1280;
+const cv = document.getElementById('c'); cv.width = W; cv.height = H; const g = cv.getContext('2d');
+let seed = 1; const R = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+const lerp = (a, b, t) => a + (b - a) * t;
+const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+const mix = (a, b, t) => { const A = hex(a), B = hex(b); return `rgb(${A.map((v, i) => Math.round(lerp(v, B[i], t))).join(',')})`; };
+const rgba = (h, a) => { const A = hex(h); return `rgba(${A.join(',')},${a})`; };
+
+function ridge(y0, amp, rough, sharp) { // 中点位移山脊
+  const n = 257, pts = new Array(n);
+  pts[0] = y0 + (R() - .5) * amp; pts[n - 1] = y0 + (R() - .5) * amp;
+  let step = n - 1, a = amp;
+  while (step > 1) {
+    for (let i = step / 2; i < n; i += step) pts[i] = (pts[i - step / 2] + pts[i + step / 2]) / 2 + (R() - .5) * a * 2;
+    step /= 2; a *= rough;
+  }
+  if (sharp) for (let i = 0; i < n; i++) pts[i] = y0 - Math.abs(pts[i] - y0) * 1.4;
+  return pts.map((y, i) => [i / (n - 1) * W, y]);
+}
+function karst(y0, count, hmin, hmax) { // 石林孤峰
+  const pts = []; const peaks = Array.from({ length: count }, () => [R() * W, lerp(hmin, hmax, R()), lerp(30, 90, R())]);
+  for (let x = 0; x <= W; x += 4) {
+    let y = y0; for (const [px, ph, pw] of peaks) { const d = (x - px) / pw; y -= ph * Math.exp(-d * d * d * d / 2) ; }
+    pts.push([x, y + Math.sin(x / 13) * 3]);
+  }
+  return pts;
+}
+function fillRidge(pts, top, bot, yTop, yBot) {
+  g.beginPath(); g.moveTo(0, H); pts.forEach(p => g.lineTo(p[0], p[1])); g.lineTo(W, H); g.closePath();
+  const gr = g.createLinearGradient(0, yTop, 0, yBot); gr.addColorStop(0, top); gr.addColorStop(1, bot); g.fillStyle = gr; g.fill();
+}
+function rimLight(pts, color, w) { g.save(); g.strokeStyle = color; g.lineWidth = w; g.filter = 'blur(1px)'; g.beginPath(); pts.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.stroke(); g.restore(); }
+function snowCaps(pts, color, depth) {
+  g.save(); g.fillStyle = color; g.beginPath(); pts.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]));
+  const ys = pts.map(p => p[1]), lo = Math.min(...ys), hi = Math.max(...ys), thr = lo + (hi - lo) * .55;
+  for (let i = pts.length - 1; i >= 0; i--) { const p = pts[i], k = Math.max(0, (thr - p[1]) / (thr - lo + 1)); g.lineTo(p[0], p[1] + k * depth * 3 * (0.6 + 0.4 * Math.abs(Math.sin(i * 1.7)))); }
+  g.closePath(); g.globalAlpha = .85; g.fill(); g.restore();
+}
+function mist(y, h, color, a) {
+  const gr = g.createLinearGradient(0, y - h, 0, y + h); gr.addColorStop(0, rgba(color, 0)); gr.addColorStop(.5, rgba(color, a)); gr.addColorStop(1, rgba(color, 0));
+  g.fillStyle = gr; g.fillRect(0, y - h, W, h * 2);
+}
+function clouds(n, y0, y1, color, a, size) {
+  g.save(); g.filter = 'blur(18px)';
+  for (let i = 0; i < n; i++) { const x = R() * W, y = lerp(y0, y1, R()), s = size * lerp(.5, 1.4, R());
+    g.fillStyle = rgba(color, a * lerp(.5, 1, R()));
+    for (let j = 0; j < 6; j++) { g.beginPath(); g.ellipse(x + (R() - .5) * s * 2.4, y + (R() - .5) * s * .4, s * lerp(.5, 1, R()), s * .35, 0, 0, 7); g.fill(); } }
+  g.restore();
+}
+function sun(x, y, r, core, glow, glowR) {
+  const gr = g.createRadialGradient(x, y, 0, x, y, glowR); gr.addColorStop(0, rgba(glow, .75)); gr.addColorStop(.25, rgba(glow, .25)); gr.addColorStop(1, rgba(glow, 0));
+  g.fillStyle = gr; g.fillRect(0, 0, W, H);
+  g.save(); g.filter = 'blur(1.5px)'; g.fillStyle = core; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.restore();
+}
+function stars(n, yMax, color) { for (let i = 0; i < n; i++) { const x = R() * W, y = R() * yMax, s = R() * R() * 2.4 + .3; g.fillStyle = rgba(color, lerp(.3, 1, R())); g.beginPath(); g.arc(x, y, s, 0, 7); g.fill(); if (s > 1.9) { g.save(); g.filter = 'blur(3px)'; g.beginPath(); g.arc(x, y, s * 3, 0, 7); g.globalAlpha = .4; g.fill(); g.restore(); } } }
+function sky(stops) { const gr = g.createLinearGradient(0, 0, 0, H); stops.forEach(([o, c]) => gr.addColorStop(o, c)); g.fillStyle = gr; g.fillRect(0, 0, W, H); }
+function pine(x, y, s, color) {
+  g.fillStyle = color; g.fillRect(x - s * .04, y - s * .3, s * .08, s * .3);
+  for (let i = 0; i < 4; i++) { const w = s * (.42 - i * .08), yy = y - s * (.18 + i * .2); g.beginPath(); g.moveTo(x - w, yy); g.quadraticCurveTo(x, yy - s * .05, x + w, yy); g.lineTo(x, yy - s * .32); g.closePath(); g.fill(); }
+}
+function deadTree(x, y, len, ang, w, color, depth) {
+  if (depth <= 0 || len < 4) return;
+  const x2 = x + Math.cos(ang) * len, y2 = y + Math.sin(ang) * len;
+  g.strokeStyle = color; g.lineWidth = w; g.lineCap = 'round'; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo((x + x2) / 2 + (R() - .5) * len * .3, (y + y2) / 2, x2, y2); g.stroke();
+  const k = 2 + (R() < .3 ? 1 : 0); for (let i = 0; i < k; i++) deadTree(x2, y2, len * lerp(.55, .78, R()), ang + (R() - .5) * 1.3, w * .65, color, depth - 1);
+}
+function bamboo(x, yBot, h, w, color, light) {
+  const lean = (R() - .5) * .12; let y = yBot, cx = x;
+  for (let seg = 0; y > yBot - h; seg++) { const sl = lerp(60, 110, R()); const nx = cx + lean * sl;
+    const gr = g.createLinearGradient(cx - w, 0, cx + w, 0); gr.addColorStop(0, color); gr.addColorStop(.4, light); gr.addColorStop(1, color);
+    g.fillStyle = gr; g.beginPath(); g.moveTo(cx - w / 2, y); g.lineTo(nx - w / 2, y - sl); g.lineTo(nx + w / 2, y - sl); g.lineTo(cx + w / 2, y); g.fill();
+    g.fillStyle = color; g.fillRect(nx - w * .65, y - sl - 2, w * 1.3, 4);
+    if (R() < .6) leaves(nx, y - sl, w * 6, color);
+    y -= sl; cx = nx; }
+}
+function leaves(x, y, s, color) { g.fillStyle = color; for (let i = 0; i < 4; i++) { const a = (R() - .5) * 2.4 + (R() < .5 ? 0 : Math.PI); g.save(); g.translate(x, y); g.rotate(a); g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(s * .5, -s * .12, s, 0); g.quadraticCurveTo(s * .5, s * .12, 0, 0); g.fill(); g.restore(); } }
+function reflect(yLine, alpha) { // 水面倒影
+  const img = g.getImageData(0, yLine - (H - yLine), W, H - yLine);
+  const tmp = document.createElement('canvas'); tmp.width = W; tmp.height = H - yLine; tmp.getContext('2d').putImageData(img, 0, 0);
+  g.save(); g.globalAlpha = alpha; g.translate(0, yLine * 2); g.scale(1, -1); g.filter = 'blur(2px)'; g.drawImage(tmp, 0, yLine - (H - yLine)); g.restore();
+}
+function water(yLine, top, bot, a) {
+  const gr = g.createLinearGradient(0, yLine, 0, H); gr.addColorStop(0, rgba(top, a)); gr.addColorStop(1, rgba(bot, 1)); g.fillStyle = gr; g.fillRect(0, yLine, W, H - yLine);
+  g.strokeStyle = 'rgba(255,255,255,.18)'; g.lineWidth = 1.2;
+  for (let i = 0; i < 90; i++) { const y = lerp(yLine + 4, H, R() * R()), x = R() * W, l = lerp(20, 120, R()) * (y - yLine) / 300 + 10; g.beginPath(); g.moveTo(x, y); g.lineTo(x + l, y); g.stroke(); }
+}
+function ground(y, c1, c2, bumps) {
+  const pts = []; for (let x = 0; x <= W; x += 8) pts.push([x, y + Math.sin(x / 140 + bumps) * 16 + Math.sin(x / 47) * 6]);
+  fillRidge(pts, c1, c2, y - 20, H);
+}
+function lightning(x, y0, y1, color) {
+  g.save(); g.strokeStyle = '#fff'; g.shadowColor = color; g.shadowBlur = 30; g.lineWidth = 3;
+  let x0 = x; g.beginPath(); g.moveTo(x0, y0);
+  for (let y = y0; y < y1; y += 22) { x0 += (R() - .5) * 46; g.lineTo(x0, y); if (R() < .18) { g.moveTo(x0, y); g.lineTo(x0 + (R() - .5) * 120, y + 60); g.moveTo(x0, y); } }
+  g.stroke(); g.lineWidth = 1.2; g.stroke(); g.restore();
+}
+function glowDots(n, y0, y1, color, r) { g.save(); for (let i = 0; i < n; i++) { const x = R() * W, y = lerp(y0, y1, R()), s = r * lerp(.4, 1, R()); const gr = g.createRadialGradient(x, y, 0, x, y, s * 4); gr.addColorStop(0, rgba(color, .9)); gr.addColorStop(.25, rgba(color, .35)); gr.addColorStop(1, rgba(color, 0)); g.fillStyle = gr; g.fillRect(x - s * 4, y - s * 4, s * 8, s * 8); } g.restore(); }
+function island(x, y, w, top, rock, fall) {
+  g.fillStyle = rock; g.beginPath(); g.moveTo(x - w / 2, y);
+  for (let i = 0; i <= 10; i++) g.lineTo(x - w / 2 + w * i / 10, y + Math.sin(i / 10 * Math.PI) * w * lerp(.6, .9, R()) * (i % 2 ? 1 : .8));
+  g.lineTo(x + w / 2, y); g.fill();
+  g.fillStyle = top; g.beginPath(); g.ellipse(x, y, w / 2 + 4, w * .08, 0, 0, 7); g.fill();
+  for (let i = 0; i < 3; i++) pine(x + (R() - .5) * w * .7, y, w * lerp(.25, .4, R()), top);
+  if (fall) { const gr = g.createLinearGradient(0, y, 0, y + w * 1.6); gr.addColorStop(0, 'rgba(255,255,255,.8)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(x + w * .1, y, w * .05, w * 1.6); }
+}
+function pillars(n, yBase, color, h) { g.fillStyle = color; for (let i = 0; i < n; i++) { const x = R() * W, hh = h * lerp(.4, 1, R()), w = hh * .12; g.fillRect(x - w / 2, yBase - hh, w, hh); g.fillRect(x - w * .8, yBase - hh - 6, w * 1.6, 8); if (R() < .5) g.fillRect(x - w * .8, yBase - hh * .6, w * 1.6, 5); } }
+function lantern(x, y, s) { glowDots(0); g.strokeStyle = '#1a1410'; g.lineWidth = 3; g.beginPath(); g.moveTo(x, y); g.lineTo(x, y - s * 3); g.stroke();
+  const gr = g.createRadialGradient(x, y - s * 3, 0, x, y - s * 3, s * 4); gr.addColorStop(0, 'rgba(120,255,200,.8)'); gr.addColorStop(1, 'rgba(120,255,200,0)'); g.fillStyle = gr; g.fillRect(x - s * 4, y - s * 7, s * 8, s * 8);
+  g.fillStyle = '#bfffe8'; g.fillRect(x - s * .5, y - s * 3.6, s, s * 1.2); }
+function stalactites(n, color, maxH) { g.fillStyle = color; g.beginPath(); g.moveTo(0, 0); for (let x = 0; x <= W; x += W / n) { const h = maxH * lerp(.2, 1, R()); g.lineTo(x, 20 + R() * 30); g.lineTo(x + W / n / 2, h); } g.lineTo(W, 0); g.closePath(); g.fill(); }
+function cracks(yTop, color, n) { g.save(); g.strokeStyle = color; g.shadowColor = color; g.shadowBlur = 18; for (let i = 0; i < n; i++) { let x = R() * W, y = lerp(yTop, H, R()); g.lineWidth = lerp(1.5, 4, R()); g.beginPath(); g.moveTo(x, y); for (let k = 0; k < 8; k++) { x += (R() - .5) * 90; y += (R() - .3) * 30; g.lineTo(x, y); } g.stroke(); } g.restore(); }
+function aurora(y, colors) { g.save(); g.filter = 'blur(26px)'; g.globalCompositeOperation = 'screen'; colors.forEach((c, k) => { g.fillStyle = rgba(c, .45); g.beginPath(); g.moveTo(0, y + k * 40); for (let x = 0; x <= W; x += 20) g.lineTo(x, y + k * 40 + Math.sin(x / 160 + k) * 60 - Math.abs(Math.sin(x / 70)) * 50); for (let x = W; x >= 0; x -= 20) g.lineTo(x, y + k * 40 + 160 + Math.sin(x / 190 + k) * 40); g.fill(); }); g.restore(); }
+function finish(tint, ta, vig) {
+  if (tint) { g.fillStyle = rgba(tint, ta); g.globalCompositeOperation = 'soft-light'; g.fillRect(0, 0, W, H); g.globalCompositeOperation = 'source-over'; }
+  const gr = g.createRadialGradient(W / 2, H * .5, W * .35, W / 2, H * .5, W * .8); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, `rgba(0,0,0,${vig})`); g.fillStyle = gr; g.fillRect(0, 0, W, H);
+  const id = g.getImageData(0, 0, W, H), d = id.data; for (let i = 0; i < d.length; i += 4) { const n = (R() - .5) * 14; d[i] += n; d[i + 1] += n; d[i + 2] += n; } g.putImageData(id, 0, 0);
+}
+// 远近层叠山：layers = [[y, amp, rough, color, sharp]]
+function range(layers, fog, mistA) {
+  layers.forEach(([y, amp, rough, col, sharp, kind], i) => {
+    const pts = kind === 'karst' ? karst(y, 7, amp * .6, amp * 1.6) : ridge(y, amp, rough, sharp);
+    const t = 1 - i / layers.length;
+    fillRidge(pts, mix(col, fog, t * .55), mix(col, fog, t * .2 + .25), y - amp * 1.5, y + 300);
+    if (mistA) mist(y + 40, 60, fog, mistA * t);
+    layers[i].pts = pts;
+  });
+}
+
+const SCENES = {
+  青石村后山() { sky([[0, '#9cc4d8'], [.45, '#e8efd9'], [1, '#c9d8b0']]); sun(940, 300, 46, '#fffbe8', '#fff3c4', 520); clouds(9, 140, 420, '#ffffff', .6, 70);
+    range([[560, 120, .55, '#7d9f9a', 0, 'karst'], [660, 90, .5, '#6c9374'], [760, 70, .5, '#4f7a52'], [860, 50, .5, '#3c6640']], '#e6eedb', .5);
+    for (let i = 0; i < 26; i++) pine(R() * W, lerp(840, 900, R()), lerp(60, 110, R()), '#2b4a2c');
+    ground(960, '#4d6b3a', '#1f2b17', 1); for (let i = 0; i < 6; i++) pine(lerp(0, W, R()), lerp(1080, 1250, R()), lerp(160, 260, R()), '#16230f'); finish('#ffd9a0', .25, .45); },
+  雾隐竹林() { sky([[0, '#b9cfc2'], [1, '#e3ece2']]); clouds(8, 200, 600, '#ffffff', .5, 90);
+    range([[620, 220, .5, '#8fb0a0', 0, 'karst'], [720, 160, .5, '#6f9682', 0, 'karst'], [830, 70, .5, '#4c7660']], '#dfe9e0', .8);
+    for (let i = 0; i < 40; i++) bamboo(R() * W, 1000, lerp(500, 900, R()), lerp(6, 10, R()), 'rgba(90,130,100,.45)', 'rgba(150,190,150,.45)');
+    mist(900, 140, '#e8f0e8', .8); ground(1010, '#3f5d42', '#142016', 2);
+    for (let i = 0; i < 14; i++) { const x = R() < .5 ? R() * 300 : W - R() * 300; bamboo(x, H + 20, 1300, lerp(16, 26, R()), '#20402a', '#4f8a5c'); } finish('#a8d8b0', .25, .5); },
+  黑风岭() { sky([[0, '#3d4652'], [.5, '#7b8590'], [1, '#4a4f55']]); clouds(14, 60, 460, '#2a3038', .7, 110);
+    g.save(); g.strokeStyle = 'rgba(220,230,240,.18)'; g.lineWidth = 2; for (let i = 0; i < 40; i++) { const x = R() * W, y = R() * 900; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + 120, y - 20, x + 260, y + 10); g.stroke(); } g.restore();
+    range([[600, 160, .6, '#4c5560', 1], [720, 130, .6, '#353c45', 1], [840, 100, .6, '#24292f', 1]], '#8a929b', .4);
+    ground(960, '#2a2a26', '#0e0e0c', 3); for (let i = 0; i < 5; i++) deadTree(R() * W, lerp(980, 1150, R()), lerp(90, 150, R()), -Math.PI / 2 + (R() - .5) * .5, 10, '#0c0c0b', 6); finish('#506070', .3, .6); },
+  赤沙荒原() { sky([[0, '#e8a060'], [.5, '#f7d29a'], [1, '#e0a868']]); sun(380, 420, 80, '#fff1c8', '#ffcf80', 700);
+    range([[660, 60, .5, '#c88350'], [740, 40, .4, '#b46a3a'], [820, 30, .4, '#a85a2e']], '#f3c890', .5);
+    for (let k = 0; k < 4; k++) { const y = 860 + k * 100, pts = []; for (let x = 0; x <= W; x += 8) pts.push([x, y + Math.sin(x / (220 + k * 40) + k * 2) * 40]); fillRidge(pts, mix('#d99858', '#7a3c18', k / 4), mix('#a05a28', '#3a1a08', k / 4), y - 40, y + 200); }
+    g.fillStyle = '#4a2410'; for (let i = 0; i < 6; i++) { const x = R() * W, y = lerp(900, 1200, R()), s = lerp(20, 60, R()); g.beginPath(); g.ellipse(x, y, s, s * .55, 0, Math.PI, 0); g.fill(); }
+    finish('#ff9a40', .25, .55); },
+  落霞古泽() { sky([[0, '#4a3a6a'], [.35, '#d8708a'], [.55, '#f8b878'], [1, '#2a2440']]); sun(640, 600, 60, '#fff0c8', '#ffa860', 600); clouds(12, 200, 520, '#ff9a8a', .45, 90);
+    range([[620, 100, .5, '#6a4a7a'], [680, 60, .5, '#3e2e52']], '#f0a888', .4); reflect(700, .45); water(700, '#f0a080', '#1a1428', .35);
+    for (let i = 0; i < 80; i++) { const x = R() * W, y = lerp(900, 1280, R()); g.strokeStyle = 'rgba(20,14,22,.9)'; g.lineWidth = 2; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + (R() - .5) * 20, y - 60, x + (R() - .5) * 40, y - lerp(80, 180, R())); g.stroke(); }
+    deadTree(180, 1000, 160, -Math.PI / 2 - .2, 14, '#140e16', 7); deadTree(1120, 980, 130, -Math.PI / 2 + .2, 12, '#140e16', 6); finish('#ff8060', .2, .55); },
+  寒潭雪谷() { sky([[0, '#8fb0d0'], [1, '#e8f0f8']]); clouds(8, 100, 400, '#ffffff', .6, 80);
+    const L = [[560, 170, .55, '#8ea8c4', 1], [680, 140, .55, '#6f8db0', 1], [800, 90, .5, '#5a7898']]; range(L, '#e8f0f8', .5); L.forEach(l => snowCaps(l.pts, '#f4f8ff', 50));
+    reflect(860, .35); water(860, '#cfe2f2', '#3a5878', .5); g.fillStyle = 'rgba(255,255,255,.55)'; g.fillRect(0, 856, W, 8);
+    ground(1020, '#e8eef6', '#a8b8cc', 4); for (let i = 0; i < 8; i++) { const x = R() < .5 ? R() * 260 : W - R() * 260, y = lerp(1060, 1240, R()), s = lerp(180, 300, R()); pine(x, y, s, '#2a3e52');  }
+    for (let i = 0; i < 300; i++) { g.fillStyle = 'rgba(255,255,255,.8)'; g.beginPath(); g.arc(R() * W, R() * H, R() * 2.4 + .4, 0, 7); g.fill(); } finish('#a0c8ff', .25, .4); },
+  万毒瘴林() { sky([[0, '#26302a'], [.5, '#4a6a40'], [1, '#1a2018']]); glowDots(6, 100, 400, '#c8ff80', 30);
+    range([[600, 90, .55, '#3a4a38'], [700, 70, .55, '#28362a']], '#6a8a50', .6);
+    for (let i = 0; i < 18; i++) deadTree(R() * W, lerp(760, 900, R()), lerp(60, 120, R()), -Math.PI / 2 + (R() - .5) * .4, 8, 'rgba(20,28,18,.9)', 6);
+    mist(880, 160, '#9adf60', .35); ground(980, '#24301c', '#0a0e08', 5);
+    for (let i = 0; i < 6; i++) deadTree(R() * W, lerp(1050, 1280, R()), lerp(140, 220, R()), -Math.PI / 2 + (R() - .5) * .5, 18, '#070a06', 7);
+    glowDots(60, 500, 1200, '#b8ff60', 6); g.save(); g.globalCompositeOperation = 'screen'; mist(1000, 200, '#7a3aa0', .25); g.restore(); finish('#80ff60', .2, .65); },
+  火云窟() { sky([[0, '#1a0806'], [.6, '#5a1a0c'], [1, '#2a0a04']]); glowDots(80, 0, 900, '#ffb050', 4);
+    range([[620, 120, .6, '#3a140c', 1], [760, 90, .6, '#24100a', 1]], '#c04a1a', .35);
+    const pts = []; for (let x = 0; x <= W; x += 8) pts.push([x, 980 + Math.sin(x / 200) * 40]); fillRidge(pts, '#ff9a30', '#c0300a', 940, 1100);
+    g.save(); g.filter = 'blur(30px)'; g.fillStyle = 'rgba(255,140,40,.6)'; g.fillRect(0, 900, W, 140); g.restore();
+    ground(1060, '#2a0e06', '#0a0302', 6); cracks(1080, '#ff7a20', 18); stalactites(16, '#120604', 260); finish('#ff6020', .3, .65); },
+  万妖山脉() { sky([[0, '#3a3050'], [.4, '#a86a70'], [.6, '#e8a878'], [1, '#3a2a30']]); sun(900, 560, 50, '#fff0d0', '#ffb080', 600); clouds(10, 150, 500, '#c88080', .5, 100);
+    range([[540, 260, .55, '#6a5070', 1], [660, 220, .55, '#4a3850', 1], [780, 160, .55, '#2e2236', 1], [900, 90, .5, '#1e1622']], '#e0a088', .45);
+    g.fillStyle = '#1a1018'; for (let i = 0; i < 9; i++) { const x = R() * W, y = lerp(200, 500, R()), s = lerp(6, 14, R()); g.beginPath(); g.moveTo(x - s, y); g.quadraticCurveTo(x - s / 2, y - s / 2, x, y); g.quadraticCurveTo(x + s / 2, y - s / 2, x + s, y); g.lineTo(x, y + 2); g.fill(); }
+    ground(1000, '#2a1e24', '#0a0608', 7); for (let i = 0; i < 6; i++) pine(R() * W, lerp(1040, 1240, R()), lerp(150, 240, R()), '#0c080a'); finish('#ff9070', .2, .55); },
+  幽冥古道() { sky([[0, '#05080c'], [.6, '#1a2a30'], [1, '#08100e']]); stars(160, 600, '#cfe8ff'); sun(330, 300, 70, '#e8fff8', '#80ffd0', 420);
+    range([[640, 110, .55, '#1a2a2c', 1], [760, 80, .55, '#10181a']], '#2a5a50', .4); pillars(9, 860, '#0e1616', 260);
+    mist(880, 160, '#60e0b0', .3); const road = g.createLinearGradient(0, 900, 0, H); road.addColorStop(0, '#20302c'); road.addColorStop(1, '#0a0e0c'); g.fillStyle = road; g.beginPath(); g.moveTo(600, 900); g.lineTo(680, 900); g.lineTo(1000, H); g.lineTo(280, H); g.fill();
+    ground(950, 'rgba(14,24,22,.0)', 'rgba(6,10,10,.9)', 8); for (let i = 0; i < 6; i++) { const t = i / 5, s = lerp(4, 14, t); lantern(lerp(590, 200, t), lerp(910, 1240, t), s); lantern(lerp(690, 1080, t), lerp(910, 1240, t), s); }
+    glowDots(40, 600, 1100, '#80ffd0', 5); finish('#40c0a0', .25, .7); },
+  碧海浮岛() { sky([[0, '#5aa8e0'], [.55, '#d8eef8'], [1, '#78b8d8']]); sun(980, 220, 40, '#ffffff', '#fffbe0', 500); clouds(12, 120, 600, '#ffffff', .8, 90);
+    island(300, 380, 220, '#3e7a4a', '#5a6a72', 1); island(980, 520, 160, '#3e7a4a', '#5a6a72', 1); island(640, 260, 110, '#4a8a52', '#6a7a82', 0);
+    range([[760, 50, .5, '#5a8ab0']], '#d8eef8', .6); reflect(800, .3); water(800, '#4aa0c8', '#0e3a5a', .65);
+    g.save(); g.filter = 'blur(6px)'; g.fillStyle = 'rgba(255,255,255,.35)'; g.fillRect(860, 800, 120, 480); g.restore(); finish('#80d0ff', .2, .35); },
+  雷鸣峡() { sky([[0, '#140c26'], [.5, '#3a2a5a'], [1, '#120a1c']]); clouds(16, 0, 420, '#2a1a40', .9, 130); lightning(420, 80, 700, '#b080ff'); lightning(900, 40, 620, '#8ab0ff');
+    g.save(); g.globalCompositeOperation = 'screen'; sun(420, 300, 0, '#fff', '#a080ff', 500); g.restore();
+    const l = [], r = []; for (let y = 200; y <= H; y += 10) { l.push([lerp(330, 120, (y - 200) / 1080) + Math.sin(y / 30) * 18, y]); r.push([lerp(950, 1160, (y - 200) / 1080) + Math.sin(y / 27) * 18, y]); }
+    range([[760, 80, .5, '#2a2040', 1]], '#6a50a0', .4);
+    g.fillStyle = '#0c0814'; g.beginPath(); g.moveTo(0, 150); l.forEach(p => g.lineTo(p[0], p[1])); g.lineTo(0, H); g.fill(); g.beginPath(); g.moveTo(W, 150); r.forEach(p => g.lineTo(p[0], p[1])); g.lineTo(W, H); g.fill();
+    rimLight(l, 'rgba(170,140,255,.6)', 3); rimLight(r, 'rgba(170,140,255,.6)', 3); ground(1020, '#1a1426', '#06040a', 9); finish('#8060ff', .25, .6); },
+  天裂荒原() { sky([[0, '#2a0a10'], [.5, '#8a2a20'], [1, '#2a0c0a']]);
+    g.save(); g.shadowColor = '#ffd0a0'; g.shadowBlur = 60; g.strokeStyle = '#fff0d8'; g.lineWidth = 8; g.beginPath(); let x = 200, y = 120; g.moveTo(x, y); while (x < 1100) { x += lerp(40, 90, R()); y += (R() - .4) * 70; g.lineTo(x, y); } g.stroke(); g.lineWidth = 3; g.stroke(); g.restore();
+    glowDots(30, 100, 400, '#ffc080', 8);
+    g.fillStyle = '#2a1210'; for (let i = 0; i < 7; i++) { const xx = R() * W, yy = lerp(300, 650, R()), s = lerp(20, 60, R()); g.beginPath(); g.moveTo(xx - s, yy); g.lineTo(xx + s, yy - s * .2); g.lineTo(xx + s * .4, yy + s * .8); g.lineTo(xx - s * .5, yy + s * .6); g.fill(); }
+    range([[700, 70, .5, '#4a1a14'], [800, 50, .5, '#2e100c']], '#c05030', .4); ground(900, '#3a1810', '#0e0604', 10); cracks(920, '#ff8040', 30); finish('#ff5030', .3, .65); },
+  九幽深渊() { sky([[0, '#08040e'], [.6, '#1e0c2e'], [1, '#05020a']]); stalactites(20, '#06030a', 300);
+    range([[620, 120, .6, '#1e1030', 1], [760, 100, .6, '#120a1e', 1]], '#6a30a0', .4);
+    g.save(); g.filter = 'blur(40px)'; g.fillStyle = 'rgba(160,60,255,.55)'; g.beginPath(); g.ellipse(640, 1060, 300, 90, 0, 0, 7); g.fill(); g.restore();
+    g.fillStyle = '#000'; g.beginPath(); g.ellipse(640, 1070, 240, 50, 0, 0, 7); g.fill();
+    ground(1000, 'rgba(20,10,30,.0)', 'rgba(4,2,8,.95)', 11); g.save(); g.globalCompositeOperation = 'destination-over'; g.restore();
+    glowDots(50, 500, 1200, '#c080ff', 6); for (let i = 0; i < 8; i++) { const xx = R() * W, yy = lerp(950, 1200, R()); g.save(); g.shadowColor = '#b060ff'; g.shadowBlur = 30; g.fillStyle = '#d8a8ff'; g.beginPath(); g.moveTo(xx, yy); g.quadraticCurveTo(xx - 12, yy - 30, xx, yy - 60); g.quadraticCurveTo(xx + 12, yy - 30, xx, yy); g.fill(); g.restore(); }
+    finish('#a040ff', .3, .7); },
+  星陨海() { sky([[0, '#02040e'], [.6, '#0e1a3a'], [1, '#04060e']]); stars(500, 760, '#ffffff');
+    g.save(); g.filter = 'blur(30px)'; g.globalCompositeOperation = 'screen'; g.fillStyle = 'rgba(140,120,255,.35)'; g.beginPath(); g.ellipse(640, 330, 760, 90, -.35, 0, 7); g.fill(); g.fillStyle = 'rgba(255,180,220,.2)'; g.beginPath(); g.ellipse(700, 300, 500, 50, -.35, 0, 7); g.fill(); g.restore();
+    for (let i = 0; i < 5; i++) { const xx = R() * W, yy = R() * 500, l = lerp(80, 220, R()); const gr = g.createLinearGradient(xx, yy, xx - l, yy - l * .5); gr.addColorStop(0, 'rgba(255,240,200,.95)'); gr.addColorStop(1, 'rgba(255,240,200,0)'); g.strokeStyle = gr; g.lineWidth = 2.5; g.beginPath(); g.moveTo(xx, yy); g.lineTo(xx - l, yy - l * .5); g.stroke(); }
+    range([[760, 40, .5, '#101830']], '#2a3a6a', .3); reflect(780, .55); water(780, '#1a2a5a', '#02040a', .3); glowDots(40, 800, 1280, '#a0c0ff', 4); finish('#4060ff', .25, .55); },
+  玄冰天原() { sky([[0, '#04101e'], [.6, '#123050'], [1, '#2a5070']]); stars(260, 600, '#dff0ff'); aurora(180, ['#40ffb0', '#40c0ff', '#a060ff']);
+    const L = [[700, 110, .55, '#2a4a6a', 1], [800, 70, .5, '#1e3a58', 1]]; range(L, '#6a9ac0', .35); L.forEach(l => snowCaps(l.pts, '#cfe8ff', 30));
+    ground(880, '#a8d0ec', '#3a6a90', 12);
+    for (let i = 0; i < 14; i++) { const xx = R() * W, yy = lerp(900, 1260, R()), h = lerp(60, 220, R()) * (yy - 820) / 400; const gr = g.createLinearGradient(xx, yy - h, xx, yy); gr.addColorStop(0, '#e8f8ff'); gr.addColorStop(1, '#4a8ac0'); g.fillStyle = gr; g.beginPath(); g.moveTo(xx - h * .18, yy); g.lineTo(xx, yy - h); g.lineTo(xx + h * .12, yy); g.fill(); }
+    finish('#60c0ff', .25, .5); },
+  断天崖() { sky([[0, '#3a5a9a'], [.4, '#f0c890'], [.55, '#ffe8b8'], [1, '#e8d8c8']]); sun(640, 560, 70, '#fffaf0', '#ffd890', 800);
+    clouds(30, 560, 900, '#fff4e4', .85, 130); clouds(20, 700, 1000, '#f8e0c8', .9, 150);
+    g.fillStyle = '#2a2420'; g.beginPath(); g.moveTo(0, 300); for (let y = 300; y <= H; y += 12) g.lineTo(lerp(260, 380, (y - 300) / 980) + Math.sin(y / 23) * 20 + (R() - .5) * 10, y); g.lineTo(0, H); g.fill();
+    g.beginPath(); g.moveTo(W, 380); for (let y = 380; y <= H; y += 12) g.lineTo(lerp(1020, 900, (y - 380) / 900) + Math.sin(y / 19) * 20 + (R() - .5) * 10, y); g.lineTo(W, H); g.fill();
+    pine(300, 310, 180, '#1a1614'); pine(1030, 390, 150, '#1a1614'); ground(1080, '#3a302a', '#0e0a08', 13); finish('#ffc070', .25, .45); },
+};
+const name = decodeURIComponent(location.hash.slice(1)); seed = [...name].reduce((a, c) => a * 31 + c.charCodeAt(0), 7) % 2147483647 || 1;
+SCENES[name]();
+</script></body></html>

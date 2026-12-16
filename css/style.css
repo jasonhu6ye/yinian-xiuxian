@@ -330,3 +330,6 @@ body.home #top { z-index: 5; }
 #modal .card .mapc { margin: 8px 0; }
 .stage { left: 50%; right: auto; width: min(100%, 720px); transform: translateX(-50%); }
 .foe .cre { filter: drop-shadow(0 0 1.5px rgba(255,240,200,.7)) drop-shadow(0 2px 4px rgba(0,0,0,.6)); }
+.bgimg { position: absolute; inset: 0; background: #222 center / cover no-repeat; }
+.mapc .mbg { background-position: center 62%; }
+.bf .ground { height: 45%; background: linear-gradient(rgba(0,0,0,0), rgba(10,8,6,.35) 50%, rgba(10,8,6,.85)); }

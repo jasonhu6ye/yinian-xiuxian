@@ -132,7 +132,7 @@ function pBattle() {
   if (!b) return pMapSelect();
   const map = DATA.maps.find(m => m.id === b.mapId);
   UI.prev.wave = null; UI.prev.cds = {}; UI.prev.meHp = null;
-  return `<div class="bf" id="bf">${Art.landscape(map.realm, map.id * 13)}<div class="fog"></div><div class="ground"></div>
+  return `<div class="bf" id="bf"><div class="bgimg" style="background-image:url(assets/maps/${map.id}.jpg)"></div><div class="fog"></div><div class="ground"></div>
     <div class="bTop"><div class="plq">${map.name}</div>
       <div class="wv"><span id="bWave"></span><div class="bossbar"><i id="bBoss"></i></div><span id="bBossT"></span></div></div>
     <div class="stage" id="stage">
@@ -154,7 +154,7 @@ function pBattle() {
 function mapCard(m, cur) {
   const lineup = m.mons.map(x => `<span class="mm ${x.type}">${Art.creature(x, m.realm)}</span>`).join('');
   const boss = m.mons.find(x => x.type === '首领');
-  return `<div class="mapc"><div class="mbg">${Art.mapThumb(m)}</div>
+  return `<div class="mapc"><div class="mbg bgimg" style="background-image:url(assets/maps/${m.id}.jpg)"></div>
     <div class="mtx"><b>${m.name}</b><span>${m.realm}${m.stage !== '—' ? m.stage : ''} · 首领 ${boss.name}</span></div>
     <div class="lineup">${lineup}</div>
     <button class="btn sm ${cur ? 'ghost2' : 'gold'}" data-act="fight" data-v="${m.id}">${cur ? '重进' : '前往'}</button></div>`;
