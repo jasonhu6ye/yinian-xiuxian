@@ -57,8 +57,15 @@ function renderTop() {
   $('avFile').onchange = onAvatarFile;
   liveTop();
 }
+// 小境界进度：同一小境界（如结丹中期 20 层）累计修为 / 该小境界总修为
+function stagePct() {
+  const s = S(), l = L[s.layer];
+  let tot = 0, done = 0;
+  L.forEach((x, i) => { if (x.r === l.r && x.s === l.s) { tot += x.need; if (i < s.layer) done += x.need; } });
+  return tot ? Math.min(1, (done + Math.min(s.exp, l.need)) / tot) : 0;
+}
 function liveTop() {
-  const s = S(), l = G.layer(), p = Math.min(1, s.exp / l.need);
+  const s = S(), l = G.layer(), p = stagePct();
   $('hRealm').textContent = l.n.split('·')[0];
   $('hPct').textContent = (p * 100).toFixed(1) + '%';
   $('hPow').textContent = fmt(G.attrs().power); $('hStone').textContent = fmt(s.stone);
