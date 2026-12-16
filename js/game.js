@@ -40,6 +40,9 @@ function newState(name, path) {
 // ---------- 时间相关 ----------
 const G = {
   s: null,
+  bl: [],   // 战斗记录（只在内存里，不存档）
+  _q: false,
+  blog(m, c) { if (this._q) return; this.bl.unshift({ t: Date.now(), m, c: c || '' }); if (this.bl.length > 60) this.bl.length = 60; },
   serverDay() { return Math.floor(this.s.vsec / 86400) + 1; },
   daoYears() { return Math.floor(this.s.vsec / CFG.DAO_YEAR); },
   layer() { return L[this.s.layer]; },
@@ -274,9 +277,10 @@ const G = {
     else if (b.wave % 10 === 0 && rnd() < 0.5) b.mons[0] = pick(elites);
     b.mons.forEach(m => { m.maxhp = m.hp; m.debuff = 0; m.debuffUntil = 0; });
     b.hp = this.attrs().hp; // 每波开始回满气血
+    this.blog(`第 ${b.wave} 波：${b.mons.map(m => m.name).join('、')} 出现了`, 'sys');
     if (b.mons[0].type !== '普通') this.log(`第 ${b.wave} 波出现${b.mons[0].type}：${b.mons[0].name}`, b.mons[0].type === '首领' ? 'gold' : '');
   },
-  hit(atk, def, cr, cdm) { let d = atk * atk / (atk + def); if (rnd() < cr) d *= cdm; return d; },
+  hit(atk, def, cr, cdm) { let d = atk * atk / (atk + def); this._crit = rnd() < cr; if (this._crit) d *= cdm; return d; },
   onKill(m, quiet) {
     const s = this.s, realm = DATA.maps.find(x => x.id === s.battle.mapId).realm, d = DROP[m.type];
     const b = s.battle; if (!b.got) b.got = { stone: 0, yd: 0, sc: 0, kills: 0, t0: s.vsec }; if (!b.drops) b.drops = [];
@@ -285,10 +289,12 @@ const G = {
     const drop = (t, q) => { b.drops.unshift({ t, q, realm, at: s.vsec }); if (b.drops.length > 6) b.drops.length = 6; };
     if (rnd() < d.yd) { for (let i = 0; i < d.ydN; i++) { const q = rollQ(d.q); s.yaodan[realm][q]++; b.got.yd++; drop('妖丹', q); got.push(Q_NAMES[q] + '品妖丹'); } }
     if (rnd() < d.sc) { const q = rollQ(d.q); s.shoucai[realm][q]++; b.got.sc++; drop('兽材', q); got.push(Q_NAMES[q] + '品兽材'); }
+    this.blog(`你击败了${m.name}，获得 灵石 ${m.stone}${got.length ? '、' + got.join('、') : ''}`, 'kill');
     if (!quiet && (m.type !== '普通' || got.some(g => g[0] === '紫' || g[0] === '金'))) this.log(`击杀${m.name}，获得 灵石 ${m.stone}${got.length ? '、' + got.join('、') : ''}`, m.type === '首领' ? 'gold' : '');
   },
   battleStep(quiet) {
     const s = this.s, b = s.battle; if (!b) return;
+    this._q = !!quiet;
     if (b.mode === 4 && s.vsec >= s.incenseUntil) { b.mode = 3; if (!quiet) this.log('引魔香燃尽，切回每波 3 只', ''); }
     if (b.deadUntil) { if (s.vsec >= b.deadUntil) { b.deadUntil = 0; this.spawn(); } return; }
     const a = this.attrs();
@@ -308,19 +314,20 @@ const G = {
         targets.forEach(m => {
           const def = (isFa ? m.md : m.pd) * (s.vsec < m.debuffUntil ? 1 - m.debuff : 1);
           let d = (t.mul * atk * atk / (atk + def) + t.flat) * (1 + a.fz) * buf;
-          if (rnd() < a.cr) d *= a.cdm;
-          m.hp -= d;
+          const cr = rnd() < a.cr; if (cr) d *= a.cdm;
+          m.hp -= d; this.blog(`${cr ? '会心！' : ''}${this.gearDef(it).name}对${m.name}造成 ${fmt(d)} 点伤害`, 'tre');
         });
-      } else if (t.type === '盘') { b.shield = a.mp * t.pct; b.shieldUntil = s.vsec + t.dur; }
-      else if (t.type === '链') { tg.debuff = t.pct; tg.debuffUntil = s.vsec + t.dur; }
-      else if (t.type === '鼓') { b.buff = t.pct; b.buffUntil = s.vsec + t.dur; }
+      } else if (t.type === '盘') { b.shield = a.mp * t.pct; b.shieldUntil = s.vsec + t.dur; this.blog(`${this.gearDef(it).name}化出护盾 ${fmt(b.shield)}`, 'tre'); }
+      else if (t.type === '链') { tg.debuff = t.pct; tg.debuffUntil = s.vsec + t.dur; this.blog(`${this.gearDef(it).name}锁住${tg.name}，防御 -${Math.round(t.pct * 100)}%`, 'tre'); }
+      else if (t.type === '鼓') { b.buff = t.pct; b.buffUntil = s.vsec + t.dur; this.blog(`${this.gearDef(it).name}激荡，伤害 +${Math.round(t.pct * 100)}%`, 'tre'); }
     });
     // 普攻（神通暂未开放：法修普攻按法攻对法防，体修按物攻对物防）
     const tg = alive()[0];
     if (tg) {
       const atk = isFa ? a.ma : a.pa;
       const def = (isFa ? tg.md : tg.pd) * (s.vsec < tg.debuffUntil ? 1 - tg.debuff : 1);
-      tg.hp -= this.hit(atk, def, a.cr, a.cdm) * buf;
+      const d0 = this.hit(atk, def, a.cr, a.cdm) * buf; tg.hp -= d0;
+      this.blog(`${this._crit ? '会心：' : ''}你对${tg.name}造成 ${fmt(d0)} 点伤害`, this._crit ? 'crit' : '');
     }
     b.mons.forEach(m => { if (m.hp <= 0 && !m.dead) { m.dead = true; this.onKill(m, quiet); } });
     // 怪物攻击（每 2 秒）
@@ -328,8 +335,9 @@ const G = {
       alive().forEach(m => {
         let d = this.hit(m.pa, a.pd, m.cr, m.cd);
         if (s.vsec < b.shieldUntil && b.shield > 0) { const ab = Math.min(b.shield, d); b.shield -= ab; d -= ab; }
-        b.hp -= d;
+        b.hp -= d; this.blog(`${m.name}对你造成 ${fmt(d)} 点伤害`, 'hurt');
       });
+      if (b.hp <= 0) this.blog(`你被击败了，${CFG.REVIVE} 秒后复活`, 'hurt');
       if (b.hp <= 0) { b.deadUntil = s.vsec + CFG.REVIVE; if (!quiet) this.log(`第 ${b.wave} 波被打败，${CFG.REVIVE} 秒后复活`, 'bad'); }
     }
   },
