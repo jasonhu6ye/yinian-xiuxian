@@ -78,20 +78,20 @@ function inkMap(img, inner, over) {
 const mark = (x, y, ch, label, act, v, id) => `<button class="mk" style="left:${x}%;top:${y}%" data-act="${act}" ${v != null ? `data-v="${v}"` : ''}><b>${ch}</b><span>${label}</span>${id ? `<i class="dot" id="${id}" hidden></i>` : ''}</button>`;
 function pTown() {
   return inkMap('assets/town/town.jpg',
-    mark(53, 16, '战', '历练', 'tab', '历练') + mark(28, 34, '府', '洞府', 'tab', '洞府') + mark(50, 49, '录', '存档', 'tab', '存档') +
-    mark(20, 64, '市', '坊市', 'tab', '坊市') + mark(79, 66, '囊', '行囊', 'tab', '行囊') + mark(80, 31, '人', '人物', 'tab', '人物'),
+    mark(53, 18, '战', '历练', 'tab', '历练') + mark(24, 37, '府', '洞府', 'tab', '洞府') + mark(50, 58, '录', '存档', 'tab', '存档') +
+    mark(21, 77, '市', '坊市', 'tab', '坊市') + mark(82, 80, '囊', '行囊', 'tab', '行囊') + mark(83, 38, '人', '人物', 'tab', '人物'),
     '');
 }
 function pDongfu() {
   const s = S(), l = G.layer();
   const motes = Array.from({ length: 10 }, (_, i) => {
-    const x = 44 + (Math.random() - .5) * 30, y = 50 + Math.random() * 10;
-    return `<i class="mote" style="left:${x}%;top:${y}%;--dx:${(44 - x) * 6}px;--dy:${-60 - Math.random() * 80}px;animation-delay:${(i * .5).toFixed(2)}s"></i>`;
+    const x = 51 + (Math.random() - .5) * 30, y = 54 + Math.random() * 10;
+    return `<i class="mote" style="left:${x}%;top:${y}%;--dx:${(51 - x) * 6}px;--dy:${-60 - Math.random() * 80}px;animation-delay:${(i * .5).toFixed(2)}s"></i>`;
   }).join('');
   return inkMap('assets/town/dongfu.jpg',
-    mark(27, 27, '聚', '聚灵阵', 'sheet', 'jul') + mark(74, 34, '身', '属性', 'sheet', 'attr') + mark(84, 46, '服', '服丹', 'sheet', 'pill', 'dotPill') +
-    mark(17, 47, '录', '记录', 'sheet', 'log') + mark(20, 70, '丹', '丹房', 'goFurnace', 0) + mark(66, 66, '器', '器室', 'goFurnace', 1) +
-    `<div class="medi" id="medi" style="left:45%;top:50.5%"><div class="aura" id="aura">${Art.aura(0)}</div><div class="mAva">${myAvatar()}</div><div class="mTag" id="mTag">修炼中</div></div>${motes}`,
+    mark(24, 38, '聚', '聚灵阵', 'sheet', 'jul') + mark(80, 44, '身', '属性', 'sheet', 'attr') + mark(85, 56, '服', '服丹', 'sheet', 'pill', 'dotPill') +
+    mark(15, 54, '录', '记录', 'sheet', 'log') + mark(20, 79, '丹', '丹房', 'goFurnace', 0) + mark(80, 80, '器', '器室', 'goFurnace', 1) +
+    `<div class="medi" id="medi" style="left:51%;top:54%"><div class="aura" id="aura">${Art.aura(0)}</div><div class="mAva">${myAvatar()}</div><div class="mTag" id="mTag">修炼中</div></div>${motes}`,
     `<div class="inkTitle"><small>道龄 ${G.daoYears()} 年</small>${s.name}的洞府<em><span id="dRealm">${l.r}</span> · <span id="dLayer">${l.n}</span></em></div>
     <div class="feed" id="feed"></div>
     <button class="btn gold big breakBtn" id="breakBtn" data-act="sheet" data-v="break" hidden>突 破</button>

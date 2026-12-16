@@ -698,7 +698,7 @@ body.inkpg #top { background: linear-gradient(rgba(25,25,24,.85), rgba(25,25,24,
 .inkTitle em { display: block; font: 15px var(--body, serif); font-style: normal; letter-spacing: 1px; color: #3b2d1d; margin-top: 2px; }
 .medi { position: absolute; transform: translate(-50%, -50%); width: 120px; height: 120px; z-index: 1; }
 .medi .aura { left: 50%; top: 50%; width: 210px; height: 210px; }
-.mAva { position: absolute; left: 50%; top: 50%; width: 70px; height: 70px; transform: translate(-50%, -50%); border-radius: 50%; overflow: hidden; z-index: 3;
+.mAva { position: absolute; left: 50%; top: 50%; width: 70px; height: 70px; margin: -35px 0 0 -35px; border-radius: 50%; overflow: hidden; z-index: 3;
   box-shadow: 0 0 0 3px rgba(255,255,255,.8), 0 0 22px 6px var(--path2); animation: breathe 4s ease-in-out infinite; }
 .mAva > * { width: 100%; height: 100%; }
 .mTag { position: absolute; left: 50%; top: -26px; transform: translateX(-50%); white-space: nowrap; z-index: 3; font: 18px var(--title); color: #fff; letter-spacing: 2px;
