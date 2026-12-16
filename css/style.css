@@ -613,3 +613,12 @@ body.char #top { display: none; }
 body.char .chr { padding-top: calc(14px + env(safe-area-inset-top)); }
 .eqn.q0 { color: #d0d4d8; } .eqn.q1 { color: #8fe09a; } .eqn.q2 { color: #9cc0ff; } .eqn.q3 { color: #dcb4ff; } .eqn.q4 { color: #ffd76a; }
 .chPor { min-height: 300px; }
+.bf.quake { animation: quake .35s; }
+.foe2 .stamp { top: 20%; }
+.foe2 .slash, .heroW .slash { inset: -6%; }
+/* 左右对阵：你在左、妖兽在右 */
+.bf2 .heroW { left: 27%; top: 50%; }
+.bf2 .zhen { left: 27%; width: min(60vw, 46vh, 320px); }
+.bf2 .stage { width: min(100%, 640px); }
+.foe2.首领 { width: 116px; }
+@media (min-width: 700px) { .bf2 .heroW { width: 124px; } .foe2 { width: 96px; } .foe2.精英 { width: 108px; } .foe2.首领 { width: 136px; } }
