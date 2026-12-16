@@ -125,29 +125,44 @@ function shBreak() {
   return `<h3>突破</h3>${body}`;
 }
 
-// ---------- 历练（整屏战场） ----------
-const FOE_POS = { 1: [[72, 62]], 2: [[66, 44], [82, 74]], 3: [[68, 34], [86, 58], [64, 82]], 4: [[64, 30], [84, 46], [62, 68], [84, 88]] };
+// ---------- 历练（圆形头像阵型） ----------
+const RING_C = 2 * Math.PI * 46;
+const FOE_ANG = { 1: [-90], 2: [-90, 90], 3: [-90, 35, 145], 4: [-90, 0, 90, 180] };
+function medal(inner, cls, id) {
+  return `<div class="med ${cls || ''}"><svg class="hring" viewBox="0 0 100 100"><circle cx="50" cy="50" r="46" class="trk"/><circle cx="50" cy="50" r="46" class="arc" ${id ? `id="${id}"` : ''} stroke-dasharray="${RING_C}" stroke-dashoffset="0" transform="rotate(-90 50 50)"/></svg><div class="por">${inner}</div></div>`;
+}
+function zhen() {
+  const t = '乾坤震巽坎离艮兑';
+  return `<svg viewBox="0 0 200 200"><g fill="none" stroke="#f0d79a"><circle cx="100" cy="100" r="96" stroke-width="1.5" opacity=".7"/><circle cx="100" cy="100" r="84" stroke-width="1" stroke-dasharray="3 5" opacity=".7"/><circle cx="100" cy="100" r="62" stroke-width="1.2" opacity=".5"/>
+  <path d="${Array.from({ length: 8 }, (_, i) => { const a = i * Math.PI / 4; return `M${100 + 62 * Math.cos(a)} ${100 + 62 * Math.sin(a)} L${100 + 84 * Math.cos(a)} ${100 + 84 * Math.sin(a)}`; }).join(' ')}" stroke-width="1" opacity=".6"/></g>
+  ${[...t].map((c, i) => { const a = i * Math.PI / 4 + Math.PI / 8; return `<text x="${100 + 73 * Math.cos(a)}" y="${100 + 73 * Math.sin(a) + 4}" text-anchor="middle" font-size="11" fill="#f0d79a" opacity=".8" font-family="Ma Shan Zheng,KaiTi,serif">${c}</text>`; }).join('')}</svg>`;
+}
 function pBattle() {
   const s = S(), b = s.battle;
   if (!b) return pMapSelect();
   const map = DATA.maps.find(m => m.id === b.mapId);
   UI.prev.wave = null; UI.prev.cds = {}; UI.prev.meHp = null;
-  return `<div class="bf" id="bf"><div class="bgimg" style="background-image:url(assets/maps/${map.id}.jpg)"></div><div class="fog"></div><div class="ground"></div>
+  const orbit = ['法宝1', '法宝2', '法宝3'].map((sl, i) => { const it = s.gear.find(g => g.id === s.equip[sl]); return it ? `<div class="ob" id="ob${i}" style="--a:${i * 120}deg">${Icons.bare(it.type, it.realm, it.q)}</div>` : ''; }).join('');
+  return `<div class="bf bf2" id="bf"><div class="bgimg" style="background-image:url(assets/maps/${map.id}.jpg)"></div>
     <div class="bTop"><div class="plq">${map.name}</div>
       <div class="wv"><span id="bWave"></span><div class="bossbar"><i id="bBoss"></i></div><span id="bBossT"></span></div></div>
     <div class="stage" id="stage">
-      <div class="heroW" id="heroW">${Art.hero(s.path)}<div class="heroSt" id="heroSt"></div></div>
+      <div class="zhen">${zhen()}</div>
+      <div class="heroW" id="heroW">${medal(Art.avatar(s.path), 'hero', 'meArc')}<div class="mname hero">${s.name}</div><div class="heroSt" id="heroSt"></div>
+        <div class="orbit">${orbit}</div></div>
       <div id="foes"></div>
     </div>
     <div class="drops" id="drops"></div>
     <div class="banner" id="banner"></div>
-    <div class="dock">
-      <div class="meRow"><b>${s.name}</b><span id="bMeT"></span></div>
-      <div class="hp mine big"><i id="bMe"></i><span id="bMeN"></span></div>
+    <div class="sideL">
+      <button class="inkb" data-act="sheet" data-v="maps"><b>地</b><b>图</b></button>
+      <button class="inkb" data-act="modeNext"><b id="modeN">${b.mode}</b><b>只</b></button>
+      <button class="inkb red" data-act="stop"><b>撤</b><b>退</b></button>
+    </div>
+    <div class="dock dock2">
+      <div class="meRow"><span id="bMeN"></span><span id="bMeT"></span></div>
       <div class="tre" id="tre"></div>
       <div class="loot" id="loot"></div>
-      <div class="ctl">${[1, 2, 3, 4].map(n => `<button class="chipb ${b.mode === n ? 'on' : ''}" data-act="mode" data-v="${n}">${n}只${n === 4 ? `<small>香</small>` : ''}</button>`).join('')}
-        <button class="chipb" data-act="sheet" data-v="maps">地图</button><button class="chipb red" data-act="stop">撤退</button></div>
     </div>
   </div>`;
 }
@@ -174,26 +189,33 @@ function centerOf(el, host) {
   const a = el.getBoundingClientRect(), h = host.getBoundingClientRect();
   return [a.left - h.left + a.width / 2, a.top - h.top + a.height / 2];
 }
-function shoot(fromEl, toEl, cls, html, dur) {
+function shoot(fromEl, toEl, cls, html, dur, back) {
   const st = $('stage'); if (!st || !fromEl || !toEl) return;
   const [x1, y1] = centerOf(fromEl, st), [x2, y2] = centerOf(toEl, st);
-  const f = fxAt(st, 'bolt ' + cls, html || '', dur + 50);
+  const f = fxAt(st, 'bolt ' + cls, html || '', dur * (back ? 2 : 1) + 50);
   f.style.left = x1 + 'px'; f.style.top = y1 + 'px';
   const ang = Math.atan2(y2 - y1, x2 - x1) * 180 / Math.PI;
-  if (f.animate) f.animate([{ transform: `translate(-50%,-50%) rotate(${ang}deg) scale(.6)`, opacity: .2 }, { opacity: 1, offset: .2 }, { transform: `translate(calc(-50% + ${x2 - x1}px), calc(-50% + ${y2 - y1}px)) rotate(${ang}deg) scale(1.1)`, opacity: 1 }], { duration: dur, easing: 'ease-in' });
+  const a = `translate(-50%,-50%) rotate(${ang}deg)`, b = `translate(calc(-50% + ${x2 - x1}px), calc(-50% + ${y2 - y1}px)) rotate(${ang}deg)`;
+  if (f.animate) f.animate(back ? [{ transform: a + ' scale(.6)', opacity: .3 }, { transform: b + ' scale(1.25)', opacity: 1, offset: .5 }, { transform: a + ' scale(.6)', opacity: 0 }]
+    : [{ transform: a + ' scale(.6)', opacity: .2 }, { opacity: 1, offset: .2 }, { transform: b + ' scale(1.1)', opacity: 1 }], { duration: dur * (back ? 2 : 1), easing: 'ease-in-out' });
 }
 function showBanner(txt, cls) {
   const bn = $('banner'); if (!bn) return;
   bn.className = 'banner ' + (cls || ''); bn.textContent = txt; void bn.offsetWidth; bn.classList.add('show');
 }
+function bigNum(el, v, crit, me) {
+  const f = fxAt(el, 'bnum' + (crit ? ' crit' : '') + (me ? ' me' : ''), (me ? '-' : '') + fmt(v), 1200);
+  f.style.setProperty('--x', ((Math.random() - .5) * 40).toFixed(0) + 'px');
+}
 function liveBattle() {
   const s = S(), b = s.battle; if (!b || !$('foes')) return;
-  const map = DATA.maps.find(m => m.id === b.mapId), a = G.attrs(), hero = $('heroW');
-  // 新一波
+  const map = DATA.maps.find(m => m.id === b.mapId), a = G.attrs(), hero = $('heroW'), heroMed = hero.querySelector('.med');
   if (UI.prev.wave !== b.wave || UI.prev.mapId !== b.mapId) {
-    const pos = FOE_POS[b.mons.length] || FOE_POS[3];
-    $('foes').innerHTML = b.mons.map((m, i) => `<div class="foe ${m.type}" id="foe${i}" style="left:${pos[i][0]}%;top:${pos[i][1]}%;--d:${(i * .4).toFixed(1)}s">
-      <div class="fbar"><span>${m.type !== '普通' ? `<em class="tag ${m.type}">${m.type}</em>` : ''}${m.name}</span><div class="hp"><i></i></div></div>${Art.creature(m, map.realm)}</div>`).join('');
+    
+    const ang = FOE_ANG[b.mons.length] || FOE_ANG[3];
+    $('foes').innerHTML = b.mons.map((m, i) => { const t = ang[i] * Math.PI / 180;
+      return `<div class="foe2 ${m.type}" id="foe${i}" style="left:${(50 + Math.cos(t) * 37).toFixed(1)}%;top:${(50 + Math.sin(t) * 42).toFixed(1)}%">
+      ${medal(Art.creature(m, map.realm), m.type)}<div class="mname">${m.type !== '普通' ? `<em class="tag ${m.type}">${m.type}</em>` : ''}${m.name}</div></div>`; }).join('');
     if (UI.prev.wave != null) {
       const top = b.mons[0];
       if (top.type === '首领') showBanner(`首领现身 · ${top.name}`, 'boss');
@@ -202,49 +224,48 @@ function liveBattle() {
     }
     UI.prev.wave = b.wave; UI.prev.mapId = b.mapId; UI.prev.hps = b.mons.map(m => m.hp);
   }
-  // 法宝释放
   const isFa = s.path === '法修';
-  ['法宝1', '法宝2', '法宝3'].forEach(sl => {
+  const firstAlive = () => { const i = b.mons.findIndex((m, k) => UI.prev.hps[k] > 0); return $('foe' + Math.max(0, i)); };
+  ['法宝1', '法宝2', '法宝3'].forEach((sl, k) => {
     const v = b.cds[sl] || 0, it = s.gear.find(g => g.id === s.equip[sl]);
     if (it && UI.prev.cds[sl] != null && v > UI.prev.cds[sl]) {
-      const def = G.gearDef(it), tg = b.mons.findIndex(m => m.hp > 0 || UI.prev.hps[b.mons.indexOf(m)] > 0);
-      fxAt(hero, 'cast', def.name, 1300);
-      if (['符', '鼎', '葫芦'].includes(it.type) && $('foe' + Math.max(0, tg))) shoot(hero, $('foe' + Math.max(0, tg)), 'tre', icon(it.type, it.realm, it.q), 520);
-      else fxAt(hero, 'ring ' + it.type, '', 900);
+      fxAt(hero, 'cast', G.gearDef(it).name, 1300);
+      if (['符', '鼎', '葫芦'].includes(it.type)) {
+        const targets = it.type === '葫芦' ? b.mons.map((m, i) => $('foe' + i)).filter((e, i) => e && UI.prev.hps[i] > 0) : [firstAlive()];
+        targets.forEach(t => shoot(heroMed, t, 'tre', Icons.bare(it.type, it.realm, it.q), 380, true));
+      } else fxAt(heroMed, 'ring ' + it.type, '', 900);
     }
     UI.prev.cds[sl] = v;
   });
-  // 妖兽受击
   let shotDone = false;
   b.mons.forEach((m, i) => {
     const el = $('foe' + i); if (!el) return;
-    el.querySelector('.hp i').style.width = Math.max(0, m.hp / m.maxhp * 100) + '%';
+    const arc = el.querySelector('.arc'); arc.style.strokeDashoffset = RING_C * (1 - Math.max(0, m.hp / m.maxhp));
     const d = UI.prev.hps[i] - Math.max(0, m.hp);
     if (d > 0.5) {
-      if (!shotDone) { shoot(hero, el, isFa ? 'fa' : 'ti', '', 260); shotDone = true; }
+      if (!shotDone) { shoot(heroMed, el, isFa ? 'fa' : 'ti', '', 260); shotDone = true; }
       setTimeout(() => {
-        fxAt(el, 'dmg' + (d > m.maxhp * .25 ? ' crit' : ''), '-' + fmt(d), 1000);
-        fxAt(el, 'spark ' + (isFa ? 'fa' : 'ti'), '', 400);
+        bigNum(el, d, d > m.maxhp * .25);
+        fxAt(el.querySelector('.med'), 'spark ' + (isFa ? 'fa' : 'ti'), '', 400);
         el.classList.remove('hit'); void el.offsetWidth; el.classList.add('hit');
         el.classList.toggle('dead', m.hp <= 0);
       }, 240);
     } else el.classList.toggle('dead', m.hp <= 0);
     UI.prev.hps[i] = Math.max(0, m.hp);
   });
-  // 主角受击
   if (UI.prev.meHp != null && b.hp < UI.prev.meHp - 0.5 && !b.deadUntil) {
-    fxAt(hero, 'dmg me', '-' + fmt(UI.prev.meHp - b.hp), 1000);
+    bigNum(hero, UI.prev.meHp - b.hp, false, true);
     hero.classList.remove('hurt'); void hero.offsetWidth; hero.classList.add('hurt');
   }
   UI.prev.meHp = b.hp;
   hero.classList.toggle('down', !!b.deadUntil);
-  // 文字和条
-  const toBoss = 50 - (b.wave % 50 || 50) + (b.wave % 50 === 0 ? 0 : 0);
+  $('meArc').style.strokeDashoffset = RING_C * (1 - Math.max(0, b.hp / a.hp));
+  const w = b.wave % 50 || 50;
   $('bWave').textContent = `第 ${b.wave} 波`;
-  $('bBoss').style.width = ((b.wave % 50 || 50) / 50 * 100) + '%';
-  $('bBossT').textContent = b.wave % 50 === 0 ? '首领战' : `${toBoss} 波后首领`;
-  $('bMe').style.width = Math.max(0, b.hp / a.hp * 100) + '%';
-  $('bMeN').textContent = `${fmt(Math.max(0, b.hp))} / ${fmt(a.hp)}`;
+  $('bBoss').style.width = (w / 50 * 100) + '%';
+  $('bBossT').textContent = b.wave % 50 === 0 ? '首领战' : `${50 - w} 波后首领`;
+  $('bMeN').innerHTML = `气血 <b>${fmt(Math.max(0, b.hp))}</b> / ${fmt(a.hp)}`;
+  $('modeN').textContent = b.mode;
   const st = [];
   if (b.deadUntil) st.push(`<span class="st bad">重伤调息 ${timeStr(b.deadUntil - s.vsec)}</span>`);
   if (s.vsec < b.shieldUntil && b.shield > 0) st.push(`<span class="st sh">护盾 ${fmt(b.shield)}</span>`);
@@ -260,8 +281,7 @@ function liveBattle() {
     return `<div class="t ${cd ? '' : 'ready'}">${icon(it.type, it.realm, it.q)}${cd > 0 ? `<div class="cd" style="--p:${cd / t.cool * 100}%">${cd}</div>` : ''}<span>${G.gearDef(it).name}</span></div>`;
   }).join('');
   const g = b.got || { stone: 0, yd: 0, sc: 0, kills: 0, t0: s.vsec };
-  $('loot').innerHTML = `<span>本次历练 ${timeStr(s.vsec - g.t0)}</span><span>击杀 <b>${fmt(g.kills)}</b></span><span class="ic">${Art.stone()}<b>${fmt(g.stone)}</b></span><span class="ic">${Icons.bare('妖丹', map.realm, 2)}<b>${g.yd}</b></span><span class="ic">${Icons.bare('兽材', map.realm, 2)}<b>${g.sc}</b></span>`;
-  // 掉落提示
+  $('loot').innerHTML = `<span>本次 ${timeStr(s.vsec - g.t0)}</span><span>击杀 <b>${fmt(g.kills)}</b></span><span class="ic">${Art.stone()}<b>${fmt(g.stone)}</b></span><span class="ic">${Icons.bare('妖丹', map.realm, 2)}<b>${g.yd}</b></span><span class="ic">${Icons.bare('兽材', map.realm, 2)}<b>${g.sc}</b></span>`;
   const dr = (b.drops || []).filter(x => s.vsec - x.at < 6);
   const key = dr.map(x => x.at + x.t + x.q).join();
   if (key !== UI.prev.dropKey) {
@@ -575,6 +595,7 @@ document.addEventListener('click', e => {
     case 'fight': G.startBattle(+d.v); UI.sheet = null; window.scrollTo(0, 0); break;
     case 'stop': G.stopBattle(); break;
     case 'mode': G.setMode(+d.v); break;
+    case 'modeNext': { const b = s.battle; if (!b) return; let n = b.mode % 4 + 1; if (n === 4 && s.incense <= 0 && s.vsec >= s.incenseUntil) n = 1; G.setMode(n); break; }
     case 'upf': G.upgradeFurnace(d.v); break;
     case 'buy': G.buyRecipe(d.k, d.r, d.t); break;
     case 'eq': G.equipItem(+d.v); UI.sheet = null; break;

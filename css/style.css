@@ -393,3 +393,60 @@ body.home #top { z-index: 5; }
 .grp + .grp { margin-top: 10px; }
 .grpT { display: flex; align-items: center; gap: 8px; font: 16px var(--title); color: #5a3f1f; letter-spacing: 3px; margin: 2px 0 8px; }
 .grpT::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, var(--gold), transparent); }
+
+/* ---------- 历练：圆形头像阵型 ---------- */
+.bf2 .stage { top: calc(176px + env(safe-area-inset-top)); bottom: 150px; }
+.zhen { position: absolute; left: 50%; top: 50%; width: min(86vw, 62vh, 460px); aspect-ratio: 1; transform: translate(-50%, -50%); opacity: .55; pointer-events: none; }
+.zhen svg { width: 100%; height: 100%; animation: spin 60s linear infinite; filter: drop-shadow(0 0 6px rgba(240,215,154,.6)); }
+.med { position: relative; width: 100%; aspect-ratio: 1; }
+.med .hring { position: absolute; inset: -6%; width: 112%; height: 112%; z-index: 2; overflow: visible; }
+.med .trk { fill: none; stroke: rgba(0,0,0,.6); stroke-width: 6; }
+.med .arc { fill: none; stroke: #e0452c; stroke-width: 6; stroke-linecap: round; transition: stroke-dashoffset .3s; filter: drop-shadow(0 0 3px #ff6a4a); }
+.med.hero .arc { stroke: #59d07a; filter: drop-shadow(0 0 4px #59d07a); }
+.med .por { position: absolute; inset: 0; border-radius: 50%; overflow: hidden; border: 3px solid #f0d79a; box-shadow: 0 0 0 2px #2a1a0a, 0 4px 14px rgba(0,0,0,.7), inset 0 0 18px rgba(0,0,0,.6);
+  background: radial-gradient(circle at 50% 40%, #fbf3dc, #cdbb94 70%, #7a6644); }
+.med .por svg { width: 100%; height: 100%; display: block; }
+.foe2 .med .por svg { width: 125%; height: 125%; margin: -6% 0 0 -12.5%; }
+.med.精英 .por { border-color: #c98cff; box-shadow: 0 0 0 2px #2a0a3a, 0 0 18px rgba(168,102,240,.8), inset 0 0 18px rgba(0,0,0,.5); background: radial-gradient(circle at 50% 40%, #f4eaff, #b9a2d8 70%, #4a3466); }
+.med.首领 .por { border-color: #ffd76a; box-shadow: 0 0 0 2px #3a2405, 0 0 26px rgba(255,190,70,.9), inset 0 0 18px rgba(0,0,0,.5); background: radial-gradient(circle at 50% 40%, #fff6d8, #e0b860 70%, #6a4210); }
+.heroW { left: 50%; top: 50%; width: 104px; transform: translate(-50%, -50%); animation: none; z-index: 3; }
+.heroW .med { filter: drop-shadow(0 0 16px var(--path)); }
+.heroW.hurt .med { animation: hurt2 .35s; }
+@keyframes hurt2 { 30% { transform: translateX(-5px); filter: drop-shadow(0 0 18px #ff3a2a) brightness(1.3); } }
+.heroW.down .med { filter: grayscale(1) brightness(.6); }
+.heroSt { top: 34%; }
+.mname { position: absolute; left: 50%; bottom: -14px; transform: translateX(-50%); white-space: nowrap; z-index: 3; font: 13px var(--title); letter-spacing: 1px; color: #fff3d6;
+  background: linear-gradient(90deg, transparent, rgba(0,0,0,.75) 20%, rgba(0,0,0,.75) 80%, transparent); padding: 0 14px; text-shadow: 0 1px 2px #000; }
+.mname.hero { font-size: 16px; bottom: -18px; color: var(--gold2); }
+.orbit { position: absolute; inset: -34px; z-index: 4; pointer-events: none; animation: spin 9s linear infinite; }
+.ob { position: absolute; left: 50%; top: 50%; width: 34px; height: 34px; margin: -17px; transform: rotate(var(--a)) translateY(-88px) rotate(calc(-1 * var(--a))); filter: drop-shadow(0 0 6px #fff) drop-shadow(0 0 10px var(--path2)); }
+.ob svg { width: 100%; height: 100%; animation: spin 9s linear infinite reverse; }
+.foe2 { position: absolute; width: 84px; transform: translate(-50%, -50%); z-index: 2; transition: opacity .6s, transform .6s; }
+.foe2.精英 { width: 96px; } .foe2.首领 { width: 124px; }
+.foe2.hit .med { animation: fhit2 .3s; }
+@keyframes fhit2 { 30% { transform: scale(.92); filter: brightness(1.8); } }
+.foe2.dead { opacity: 0; transform: translate(-50%, -50%) scale(.6); transition: opacity .7s .25s, transform .7s .25s; }
+.bnum { position: absolute; left: 50%; top: 0; z-index: 8; pointer-events: none; white-space: nowrap; font: 34px var(--title); letter-spacing: -1px;
+  background: linear-gradient(#fff6b0, #ffc23a 45%, #e8611a); -webkit-background-clip: text; background-clip: text; color: transparent;
+  -webkit-text-stroke: 1px #5a1a00; filter: drop-shadow(0 2px 2px rgba(0,0,0,.8)); animation: bnum 1.2s ease-out forwards; }
+.bnum.crit { font-size: 48px; background-image: linear-gradient(#fff2c0, #ff8a2a 40%, #d8201a); }
+.bnum.me { font-size: 28px; background-image: linear-gradient(#ffd0c8, #ff4a3a); top: 20%; }
+@keyframes bnum { 0% { opacity: 0; transform: translate(calc(-50% + var(--x)), 10px) scale(1.8); } 15% { opacity: 1; transform: translate(calc(-50% + var(--x)), -10px) scale(1); } 75% { opacity: 1; } 100% { opacity: 0; transform: translate(calc(-50% + var(--x)), -60px) scale(.9); } }
+.bolt.tre { width: 46px; height: 46px; } .bolt.tre svg { width: 100%; height: 100%; filter: drop-shadow(0 0 8px #fff) drop-shadow(0 0 14px var(--path2)); }
+.sideL { position: absolute; left: 10px; bottom: 162px; z-index: 5; display: flex; flex-direction: column; gap: 10px; }
+.inkb { width: 56px; height: 56px; border-radius: 50%; border: 0; cursor: pointer; padding: 0; color: #1d1711; font: 20px/20px var(--title); display: flex; flex-direction: column; align-items: center; justify-content: center;
+  background: radial-gradient(circle at 40% 35%, #fbf6ea, #d8cdb6 60%, #8a7d66); box-shadow: 0 0 0 2px rgba(0,0,0,.45), 0 3px 8px rgba(0,0,0,.6), inset 0 -3px 6px rgba(0,0,0,.25); }
+.inkb b { font-weight: normal; display: block; } .inkb b + b { margin: -2px 0 0 14px; }
+.inkb.red { color: #8a1a10; }
+.dock2 { padding-top: 26px; }
+.dock2 .meRow { justify-content: center; font-size: 12.5px; color: #d8c7a2; }
+.dock2 .meRow b { font: 700 13px sans-serif; color: #7ee29b; letter-spacing: 0; }
+.bf2 .drops { top: calc(176px + env(safe-area-inset-top)); }
+.heroW svg { width: auto; height: auto; filter: none; }
+.heroW .med .por svg { width: 100%; height: 100%; }
+.heroW .med .hring { width: 112%; height: 112%; }
+.bf2 .stage { bottom: 214px; }
+.sideL { flex-direction: row; bottom: 150px; left: 50%; transform: translateX(-50%); gap: 14px; }
+.inkb { width: 50px; height: 50px; font-size: 18px; line-height: 18px; }
+.zhen { width: min(80vw, 54vh, 420px); }
+.bf2 .stage { width: min(100%, 560px); }
