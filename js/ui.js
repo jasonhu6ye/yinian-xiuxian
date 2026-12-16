@@ -16,15 +16,36 @@ const pct = v => (v * 100).toFixed(v < 0.1 && v > 0 ? 1 : 0) + '%';
 const Q5 = [0, 1, 2, 3, 4];
 const stoneTx = n => `<span class="price">${Art.stone()}${fmt(n)}</span>`;
 
+// ---------- 头像：玩家上传，没有时显示道号首字 ----------
+function myAvatar() {
+  const s = S();
+  if (s.avatar) return `<img class="avImg" src="${s.avatar}" alt="">`;
+  return `<div class="avTx ${s.path === '体修' ? 'ti' : 'fa'}">${[...s.name][0] || '道'}</div>`;
+}
+function onAvatarFile(e) {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  const img = new Image(), url = URL.createObjectURL(f);
+  img.onload = () => {
+    const N = 160, c = document.createElement('canvas'); c.width = c.height = N;
+    const k = Math.min(img.width, img.height), g = c.getContext('2d');
+    g.drawImage(img, (img.width - k) / 2, (img.height - k) / 2, k, k, 0, 0, N, N);
+    S().avatar = c.toDataURL('image/jpeg', .85); URL.revokeObjectURL(url);
+    G.log('更换了头像', 'good'); save(); render();
+  };
+  img.onerror = () => alertBox('这张图片读不出来，换一张试试');
+  img.src = url;
+}
+
 // ---------- 顶部 ----------
 function renderTop() {
   const s = S(), l = G.layer();
   $('top').innerHTML = `<div class="in"><div class="hud">
-    <div class="ava">${Art.avatar(s.path)}</div>
+    <div class="ava" data-act="avatar" title="点击更换头像">${myAvatar()}<i class="avEdit">换</i></div><input type="file" id="avFile" accept="image/*" hidden>
     <div class="who"><div class="nm">${s.name}</div><div class="rl"><span id="hRealm">${l.n}</span> · ${s.path} · 道龄 <span id="hDao">${G.daoYears()}</span> 年</div></div>
     <div class="chips"><div class="chip">${Art.power()}<span id="hPow"></span></div><div class="chip">${Art.stone()}<span id="hStone"></span></div></div>
   </div>
   <div class="xpbar"><i id="hXp"></i></div><div class="xptx"><span id="hXpT"></span><span id="hDay"></span></div></div>`;
+  $('avFile').onchange = onAvatarFile;
   liveTop();
 }
 function liveTop() {
@@ -146,7 +167,7 @@ function pBattle() {
     <div class="b3card">
       <div class="b3head"><span class="b3map">${map.name}</span><span class="muted2">${map.realm}${map.stage !== '—' ? map.stage : ''}</span><span class="b3wave" id="bWave"></span></div>
       <div class="b3vs" id="stage">
-        <div class="fc pc" id="heroW"><div class="fcP">${medal(Art.avatar(s.path), 'hero', 'meArc')}</div><div class="fcT"><b>${s.name}</b><span>${s.path}</span></div>
+        <div class="fc pc" id="heroW"><div class="fcP">${medal(myAvatar(), 'hero', 'meArc')}</div><div class="fcT"><b>${s.name}</b><span>${s.path}</span></div>
           <div class="bar hp"><b class="lag" id="bMeL"></b><i id="bMe"></i><span id="bMeN"></span></div>
           <div class="bar mp"><i id="bMp"></i><span id="bMpN"></span></div>
           <div class="atk"><span>出手</span><div class="at"><i id="tMe"></i></div><span>1.0 秒</span></div>
@@ -540,7 +561,7 @@ function pSave() {
 
 // ---------- 渲染 ----------
 const PAGES = { 洞府: pDongfu, 历练: pBattle, 丹炉: pFurnace, 行囊: pBag, 坊市: pShop, 存档: pSave };
-const SHEETS = { stack: shStack, recipes: shRecipes, furnInfo: shFurnInfo, furnUp: shFurnUp, craftDone: shCraftDone, maps: shMaps, pill: shPill, attr: shAttr, log: shLog, break: shBreak, craft: shCraft, item: shItem };
+const SHEETS = { avatar: () => `<h3>头像</h3><div style="width:120px;margin:6px auto 14px" class="ava big">${myAvatar()}</div><div class="row" style="justify-content:center"><button class="btn gold" data-act="avUp">上传新头像</button><button class="btn ghost" data-act="avDel">恢复默认</button></div><div class="muted" style="text-align:center;margin-top:8px">图片会裁成正方形，保存在存档里</div>`, stack: shStack, recipes: shRecipes, furnInfo: shFurnInfo, furnUp: shFurnUp, craftDone: shCraftDone, maps: shMaps, pill: shPill, attr: shAttr, log: shLog, break: shBreak, craft: shCraft, item: shItem };
 function render() {
   if (!S()) return;
   document.body.classList.toggle('ti', S().path === '体修');
@@ -604,6 +625,9 @@ document.addEventListener('click', e => {
   if (!s) return;
   let full = true;
   switch (act) {
+    case 'avatar': if (s.avatar) { UI.sheet = { kind: 'avatar' }; renderSheet(); } else $('avFile').click(); return;
+    case 'avUp': $('avFile').click(); return;
+    case 'avDel': s.avatar = null; UI.sheet = null; save(); render(); return;
     case 'sheet': UI.sheet = { kind: d.v }; if (d.v === 'break') UI.pjSel = []; renderSheet(); return;
     case 'seg': UI.forge = d.v === '1'; break;
     case 'craftOpen': UI.sheet = { kind: 'craft', c: craftables(UI.forge)[+d.v] }; renderSheet(); return;
@@ -658,8 +682,8 @@ function showNewGame() {
   $('modal').classList.remove('bottom');
   $('modalCard').innerHTML = `<h3>一念修仙</h3><p>道号：<input type="text" id="nm" maxlength="8" placeholder="无名散修"></p>
     <p class="muted">选择修炼方向（选定后不能更改）</p>
-    <div class="pick"><div class="fa" data-act="path" data-v="法修"><div class="pa">${Art.avatar('法修')}</div><b>法修</b><div>扇为兵<br>符、盘、葫芦为宝</div></div>
-    <div class="ti" data-act="path" data-v="体修"><div class="pa">${Art.avatar('体修')}</div><b>体修</b><div>剑为兵<br>鼎、链、鼓为宝</div></div></div>`;
+    <div class="pick"><div class="fa" data-act="path" data-v="法修"><div class="pa"><div class="avTx fa">法</div></div><b>法修</b><div>扇为兵<br>符、盘、葫芦为宝</div></div>
+    <div class="ti" data-act="path" data-v="体修"><div class="pa"><div class="avTx ti">体</div></div><b>体修</b><div>剑为兵<br>鼎、链、鼓为宝</div></div></div>`;
   $('modal').classList.remove('hidden');
 }
 
