@@ -145,9 +145,9 @@ function pBattle() {
   return `<div class="bt3">
     <div class="b3card">
       <div class="b3head"><span class="b3map">${map.name}</span><span class="muted2">${map.realm}${map.stage !== '—' ? map.stage : ''}</span><span class="b3wave" id="bWave"></span></div>
-      <div class="b3vs">
+      <div class="b3vs" id="stage">
         <div class="fc pc" id="heroW"><div class="fcP">${medal(Art.avatar(s.path), 'hero', 'meArc')}</div><div class="fcT"><b>${s.name}</b><span>${s.path}</span></div>
-          <div class="bar hp"><i id="bMe"></i><span id="bMeN"></span></div>
+          <div class="bar hp"><b class="lag" id="bMeL"></b><i id="bMe"></i><span id="bMeN"></span></div>
           <div class="bar mp"><i id="bMp"></i><span id="bMpN"></span></div>
           <div class="atk"><span>出手</span><div class="at"><i id="tMe"></i></div><span>1.0 秒</span></div>
           <div class="st3" id="bMeT"></div></div>
@@ -166,9 +166,33 @@ function pBattle() {
     <div class="b3card"><div class="b3log-t">战斗记录</div><div class="b3log" id="blog"></div></div>
   </div>`;
 }
+function replay(el, cls) { if (!el) return; el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); }
+function battleFx(e) {
+  const me = $('heroW'), fc = $('foeCard'); if (!me || !fc) return;
+  const num = (e.m.match(/造成 ([\d.,万亿]+) 点/) || [])[1];
+  const crit = /会心/.test(e.m), fa = S().path === '法修';
+  const hitFoe = () => {
+    replay(fc, crit ? 'hitc' : 'hit');
+    fxAt(fc.querySelector('.fcP'), 'slash ' + (fa ? 'fa' : 'ti') + (crit ? ' big' : ''), '<i></i><i></i>', 420);
+    if (num) { const f = fxAt(fc, 'bnum' + (crit ? ' crit' : ''), (crit ? '会心 ' : '') + '-' + num, 1200); f.style.setProperty('--x', ((Math.random() - .5) * 40) + 'px'); }
+    if (crit) replay(document.querySelector('.bt3 .b3card'), 'quake');
+  };
+  if (e.c === 'tre') {
+    const nm = e.m.match(/^(?:会心！)?(\S+?)(对|化出|锁住|激荡)/); if (nm) fxAt(me, 'castT', nm[1], 1100);
+    if (num) { shoot(me.querySelector('.fcP'), fc.querySelector('.fcP'), 'orb ' + (fa ? 'fa' : 'ti'), '', 300); setTimeout(hitFoe, 280); }
+    else replay(me, 'buff');
+  } else if (e.c === 'hurt' && num) {
+    replay(fc, 'lungeL'); setTimeout(() => { replay(me, 'hurt'); const f = fxAt(me, 'bnum me', '-' + num, 1100); f.style.setProperty('--x', ((Math.random() - .5) * 30) + 'px'); fxAt(me.querySelector('.fcP'), 'slash foe', '<i></i>', 380); }, 160);
+  } else if (e.c === 'hurt') replay(me, 'hurt');
+  else if (e.c === 'kill') {
+    UI.killUntil = Date.now() + 650; fc.classList.add('killed'); fxAt(fc, 'stamp', '斩', 700);
+  } else if (num && /^(会心：)?你对/.test(e.m)) {
+    replay(me, 'lungeR'); setTimeout(hitFoe, 150);
+  } else if (e.c === 'sys') replay(fc, 'enter');
+}
 function foeCardHtml(m, realm) {
   return `<div class="fcP">${medal(Art.creature(m, realm), m.type, 'foeArc')}</div><div class="fcT"><b>${m.type !== '普通' ? `<em class="tag ${m.type}">${m.type}</em>` : ''}${m.name}</b><span>${m.type}</span></div>
-    <div class="bar hp foehp"><i id="fHp"></i><span id="fHpN"></span></div>
+    <div class="bar hp foehp"><b class="lag" id="fHpL"></b><i id="fHp"></i><span id="fHpN"></span></div>
     <div class="fcInfo">攻击 ${fmt(m.pa)} · 防御 ${fmt(m.pd)} · 会心 ${Math.round(m.cr * 100)}%</div>
     <div class="atk"><span>出手</span><div class="at"><i id="tFoe"></i></div><span>${CFG.MON_ATK_INTERVAL}.0 秒</span></div>`;
 }
@@ -176,24 +200,21 @@ function liveBattle() {
   const s = S(), b = s.battle; if (!b || !$('foeCard')) return;
   const map = DATA.maps.find(m => m.id === b.mapId), a = G.attrs(), me = $('heroW'), fc = $('foeCard');
   const ti = b.mons.findIndex(m => m.hp > 0), tgt = ti >= 0 ? ti : 0, m = b.mons[tgt];
-  if (UI.prev.wave !== b.wave || UI.prev.tgt !== tgt || UI.prev.mapId !== b.mapId) {
+  if ((UI.prev.wave !== b.wave || UI.prev.tgt !== tgt || UI.prev.mapId !== b.mapId) && !(UI.killUntil > Date.now() && UI.prev.mapId === b.mapId)) {
     if (UI.prev.wave !== b.wave) UI.prev.hps = b.mons.map(x => x.hp);
-    fc.className = 'fc fo ' + m.type; fc.innerHTML = foeCardHtml(m, map.realm);
+    fc.className = "fc fo enter " + m.type; fc.innerHTML = foeCardHtml(m, map.realm);
     UI.prev.wave = b.wave; UI.prev.tgt = tgt; UI.prev.mapId = b.mapId;
   }
-  // 受击数字
-  b.mons.forEach((x, i) => {
-    const d = UI.prev.hps[i] - Math.max(0, x.hp);
-    if (d > 0.5 && i === tgt) { bigNum(fc, d, d > x.maxhp * .25); fc.classList.remove('hit'); void fc.offsetWidth; fc.classList.add('hit'); }
-    UI.prev.hps[i] = Math.max(0, x.hp);
-  });
-  if (UI.prev.meHp != null && b.hp < UI.prev.meHp - 0.5 && !b.deadUntil) { bigNum(me, UI.prev.meHp - b.hp, false, true); me.classList.remove('hit'); void me.offsetWidth; me.classList.add('hit'); }
-  UI.prev.meHp = b.hp;
-  $('fHp').style.width = Math.max(0, m.hp / m.maxhp * 100) + '%';
+  // 命中反馈：按战斗记录里的新事件逐个播放
+  const fresh = []; for (const e of G.bl) { if (e === UI.prev.blFx) break; fresh.push(e); }
+  if (UI.prev.blFx !== undefined) fresh.reverse().slice(-8).forEach((e, k) => setTimeout(() => battleFx(e), k * 140));
+  UI.prev.blFx = G.bl[0];
+  const cm = b.mons[UI.prev.tgt] || m;
+  if (!(UI.killUntil > Date.now())) { $('fHp').style.width = $('fHpL').style.width = Math.max(0, cm.hp / cm.maxhp * 100) + '%'; }
   $('foeArc').style.strokeDashoffset = RING_C * (1 - Math.max(0, m.hp / m.maxhp));
   $('meArc').style.strokeDashoffset = RING_C * (1 - Math.max(0, b.hp / a.hp));
   $('fHpN').textContent = `${fmt(Math.max(0, m.hp))} / ${fmt(m.maxhp)}`;
-  $('bMe').style.width = Math.max(0, b.hp / a.hp * 100) + '%';
+  $('bMe').style.width = $('bMeL').style.width = Math.max(0, b.hp / a.hp * 100) + '%';
   $('bMeN').textContent = `${fmt(Math.max(0, b.hp))} / ${fmt(a.hp)}`;
   $('bMp').style.width = '100%'; $('bMpN').textContent = `${fmt(a.mp)} / ${fmt(a.mp)}`;
   me.classList.toggle('down', !!b.deadUntil);
