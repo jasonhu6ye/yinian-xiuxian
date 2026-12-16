@@ -380,3 +380,7 @@ body.home #top { z-index: 5; }
 .pityBar { top: calc(194px + env(safe-area-inset-top)); width: min(58%, 380px); }
 .bigF { top: 51%; }
 .plaque { white-space: nowrap; }
+/* 战场背景：图片上移，让地面落在战斗区；顶部压暗保证文字可读 */
+.bf > .bgimg { top: -26%; }
+.bf::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: calc(250px + env(safe-area-inset-top)); z-index: 1; pointer-events: none; background: linear-gradient(rgba(14,12,9,.85), rgba(14,12,9,.45) 60%, rgba(14,12,9,0)); }
+.bTop, .stage, .drops, .banner, .dock { z-index: 3; }
