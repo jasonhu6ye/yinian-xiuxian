@@ -770,7 +770,20 @@ function loop() {
   else showNewGame();
   setInterval(loop, 1000);
   setInterval(save, 10000);
-  document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) save(); else checkUpdate(); });
+  setInterval(checkUpdate, 60000); checkUpdate();
   window.addEventListener('beforeunload', save);
   window.addEventListener('pagehide', save);
 })();
+
+// 新版本上线后自动刷新（先存档再刷新）
+let VER = null;
+async function checkUpdate() {
+  if (location.protocol === 'file:') return;
+  try {
+    const v = (await (await fetch('version.txt?t=' + Date.now(), { cache: 'no-store' })).text()).trim();
+    if (!v) return;
+    if (VER && v !== VER) { save(); location.reload(); }
+    VER = v;
+  } catch (e) {}
+}

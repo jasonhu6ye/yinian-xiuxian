@@ -17,7 +17,10 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/configure-pages@v5
       - name: 整理要发布的文件
-        run: mkdir _site && cp -r index.html css js assets README.md _site/
+        run: |
+          mkdir _site && cp -r index.html css js assets README.md _site/
+          echo "${GITHUB_SHA}" > _site/version.txt
+          sed -i -E "s#(src=\"js/[a-z]+\.js)\"#\1?v=${GITHUB_SHA:0:7}\"#g; s#(href=\"css/style\.css)\"#\1?v=${GITHUB_SHA:0:7}\"#g" _site/index.html
       - uses: actions/upload-pages-artifact@v4
         with:
           path: _site
