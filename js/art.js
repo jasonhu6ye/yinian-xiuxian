@@ -129,5 +129,119 @@ ${crown}</svg>`;
   function mapThumb(map) {
     return landscape(map.realm, map.id * 13).replace('class="bgsv"', 'style="width:100%;height:100%"');
   }
-  return { avatar, stone, power, nav, seal, aura, furnace, monster, landscape, mapThumb };
+
+  // ---------- 历练：妖兽全身像（侧身朝左）与主角 ----------
+  function kindOf(n) {
+    if (/鱼|鳐|鲸/.test(n)) return 'fish';
+    if (/蛇|蟒|蛟|鳗|蚯|蛭|龙|竹叶青/.test(n)) return 'snake';
+    if (/蟾|蛙/.test(n)) return 'toad';
+    if (/蛛|蝎|蜈|蛾|萤|蟹/.test(n)) return 'bug';
+    if (/雕|鹫|鸦|鹤|雀|鹰|隼|蝠|羽/.test(n)) return 'bird';
+    if (/鱼|鳐|鲸/.test(n)) return 'fish';
+    if (/人|兵|将|统领|魂|卒|尸|鬼|傀|巨人|行者|魔|老祖|灵|妖$|竹妖|海妖|猿|魈|山君|妖王/.test(n)) return 'man';
+    return 'beast';
+  }
+  function creature(m, realm) {
+    const k = id(), p = P[realm] || P['练气'], n = m.name, kind = kindOf(n);
+    const boss = m.type === '首领', elite = m.type === '精英';
+    const eye = boss ? '#ffd23a' : elite ? '#e6a8ff' : '#fff27a';
+    const G = `url(#b${k})`, D = p[2], A = p[1];
+    const E = (x, y, r = 2.6) => `<circle cx="${x}" cy="${y}" r="${r + 2.5}" fill="${eye}" opacity=".35"/><circle cx="${x}" cy="${y}" r="${r}" fill="${eye}"/><circle cx="${x - .6}" cy="${y}" r="${r * .45}" fill="#1a0806"/>`;
+    const S = `stroke="${D}" stroke-width="1.6" stroke-linejoin="round"`;
+    let body = '';
+    if (kind === 'beast') {
+      const horn = /角|犀|麒/.test(n) ? `<path d="M10 40 Q2 26 8 18 Q10 30 16 36 Z" fill="#f3e6c8" ${S}/>` : '';
+      const big = /熊|犀|兽|鳌|龟|象/.test(n);
+      body = `<path d="M80 52 Q98 44 95 24 Q90 40 76 46" fill="none" stroke="${G}" stroke-width="7" stroke-linecap="round"/>
+<path d="M36 62 L33 86 H41 L44 64 M48 64 L47 86 H55 L56 64 M66 64 L66 86 H74 L74 62 M76 60 L80 85 H88 L84 56" fill="${D}" ${S}/>
+<path d="M26 50 Q30 ${big ? 26 : 32} 56 ${big ? 28 : 33} Q82 ${big ? 30 : 34} 86 52 Q86 66 72 68 L36 68 Q24 64 26 50 Z" fill="${G}" ${S}/>
+<path d="M40 40 Q48 46 44 56 M54 38 Q62 46 58 58 M68 40 Q74 48 72 58" stroke="${A}" stroke-width="2.4" fill="none" opacity=".6"/>
+<path d="M30 54 Q34 62 46 64" stroke="#fff" stroke-width="2" opacity=".18" fill="none"/>
+<path d="M12 46 Q8 30 22 26 Q36 24 40 38 Q42 50 32 54 L14 58 Q2 58 3 51 Q5 47 12 46 Z" fill="${G}" ${S}/>
+<path d="M18 28 L14 12 L28 25 Z M28 26 L32 10 L38 28 Z" fill="${G}" ${S}/>${horn}
+${E(19, 39)}<path d="M4 52 L16 53 M8 53 L9 58 M13 53 L13 58" stroke="#fff" stroke-width="1.6"/>`;
+    } else if (kind === 'snake') {
+      const dragon = /蛟|龙/.test(n);
+      body = `<path d="M24 34 Q40 56 64 46 Q92 34 88 62 Q84 84 56 80 Q36 78 40 88" fill="none" stroke="${D}" stroke-width="15" stroke-linecap="round"/>
+<path d="M24 34 Q40 56 64 46 Q92 34 88 62 Q84 84 56 80 Q36 78 40 88" fill="none" stroke="${G}" stroke-width="12" stroke-linecap="round"/>
+<path d="M28 40 Q42 58 64 50 Q86 42 84 62" fill="none" stroke="${A}" stroke-width="3" stroke-dasharray="3 4" opacity=".8"/>
+${dragon ? `<path d="M60 44 L64 32 L68 44 M76 42 L82 30 L84 46 M86 56 L96 50 L90 62" fill="${A}" ${S}/>` : ''}
+<path d="M10 30 Q8 18 22 16 Q36 16 36 28 Q36 38 26 40 L12 40 Q4 38 6 34 Q6 31 10 30 Z" fill="${G}" ${S}/>
+${dragon ? `<path d="M24 18 Q22 6 30 2 Q28 12 32 18 M30 20 Q34 8 42 8 Q36 14 36 22" fill="none" stroke="#f3e6c8" stroke-width="2.6" stroke-linecap="round"/><path d="M8 36 Q-2 40 0 50 M12 38 Q6 46 10 54" stroke="${A}" stroke-width="1.4" fill="none"/>` : ''}
+${E(18, 27)}<path d="M6 36 L-2 38 L2 36 L-2 34 Z" fill="#e0304a"/>`;
+    } else if (kind === 'toad') {
+      body = `<path d="M70 70 Q90 66 92 84 H72 Z M30 74 Q18 76 16 86 H34 Z" fill="${D}" ${S}/>
+<path d="M14 62 Q14 34 46 32 Q84 30 88 60 Q90 82 54 84 Q16 86 14 62 Z" fill="${G}" ${S}/>
+<circle cx="56" cy="50" r="4" fill="${A}" opacity=".6"/><circle cx="70" cy="58" r="3" fill="${A}" opacity=".6"/><circle cx="62" cy="68" r="3.5" fill="${A}" opacity=".6"/>
+<circle cx="26" cy="34" r="9" fill="${G}" ${S}/><circle cx="42" cy="30" r="9" fill="${G}" ${S}/>${E(26, 33, 3.2)}${E(42, 29, 3.2)}
+<path d="M14 58 Q30 66 48 58" stroke="${D}" stroke-width="2.2" fill="none"/><path d="M18 66 Q34 72 52 64" stroke="#fff" stroke-width="1.6" opacity=".2" fill="none"/>`;
+    } else if (kind === 'bug') {
+      const crab = /蟹/.test(n), scorp = /蝎/.test(n), moth = /蛾|萤/.test(n);
+      if (moth) body = `<path d="M46 50 Q20 14 6 26 Q2 44 40 56 Z M54 50 Q80 14 94 26 Q98 44 60 56 Z" fill="${G}" ${S} opacity=".9"/>
+<path d="M44 56 Q24 70 18 86 Q34 84 46 62 Z M56 56 Q76 70 82 86 Q66 84 54 62 Z" fill="${G}" ${S} opacity=".8"/>
+<circle cx="24" cy="32" r="6" fill="${A}"/><circle cx="76" cy="32" r="6" fill="${A}"/>
+<ellipse cx="50" cy="58" rx="7" ry="20" fill="${D}"/><path d="M47 40 Q40 26 34 24 M53 40 Q60 26 66 24" stroke="${D}" stroke-width="1.6" fill="none"/>${E(46, 42, 2)}${E(54, 42, 2)}
+${/萤/.test(n) ? `<circle cx="50" cy="74" r="9" fill="#fff6a0" opacity=".8"/>` : ''}`;
+      else body = `${[0, 1, 2, 3].map(i => `<path d="M${40 + i * 9} 60 Q${32 + i * 12} ${46 - (i % 2) * 4} ${22 + i * 16} 50 L${18 + i * 17} 80" fill="none" stroke="${D}" stroke-width="3.5" stroke-linecap="round"/>`).join('')}
+${scorp ? `<path d="M74 56 Q98 50 94 26 Q90 12 78 16" fill="none" stroke="${D}" stroke-width="9" stroke-linecap="round"/><path d="M74 56 Q98 50 94 26 Q90 12 78 16" fill="none" stroke="${G}" stroke-width="6" stroke-linecap="round"/><path d="M78 16 L68 18 L76 24 Z" fill="#f3e6c8" ${S}/>` : ''}
+<ellipse cx="${scorp || crab ? 54 : 64}" cy="58" rx="${crab ? 30 : 24}" ry="${crab ? 17 : 18}" fill="${G}" ${S}/>
+${scorp || crab ? `<path d="M30 54 Q16 50 10 40 M30 62 Q14 66 8 74" stroke="${D}" stroke-width="5" fill="none"/><path d="M4 34 Q10 26 18 36 Q12 42 4 40 Z M2 72 Q10 64 16 74 Q10 80 2 78 Z" fill="${G}" ${S}/>` : `<path d="M60 46 Q66 58 62 70 M72 46 Q76 58 72 70" stroke="${A}" stroke-width="2.4" fill="none" opacity=".7"/>`}
+<ellipse cx="${scorp || crab ? 32 : 36}" cy="56" rx="12" ry="10" fill="${G}" ${S}/>${E(30, 52, 2.2)}${E(36, 50, 2.2)}`;
+    } else if (kind === 'bird') {
+      const bat = /蝠/.test(n);
+      body = `<path d="M44 70 L42 88 M42 88 L36 90 M42 88 L46 92 M58 70 L58 88 M58 88 L52 90 M58 88 L62 92" stroke="${D}" stroke-width="2.6" fill="none"/>
+<path d="M72 54 L98 66 L94 58 L98 52 Z" fill="${G}" ${S}/>
+<path d="M26 46 Q30 30 52 34 Q78 38 78 56 Q74 72 50 72 Q30 70 26 46 Z" fill="${G}" ${S}/>
+<path d="M40 44 Q56 6 ${bat ? 74 : 92} 4 Q${bat ? 80 : 80} 22 ${bat ? 86 : 84} 28 Q70 30 72 44 Q60 46 40 44 Z" fill="${G}" ${S}/>
+<path d="M50 40 Q62 18 80 10 M56 42 Q68 26 82 22" stroke="${A}" stroke-width="2" fill="none" opacity=".7"/>
+<path d="M16 34 Q16 22 28 22 Q38 24 38 34 Q38 44 28 46 Q18 46 16 34 Z" fill="${G}" ${S}/>
+<path d="M17 32 L4 36 L16 39 Z" fill="${bat ? D : '#f0c45a'}" ${S}/>${E(25, 31)}
+${/鹤/.test(n) ? `<circle cx="28" cy="22" r="3.5" fill="#e0304a"/>` : ''}`;
+    } else if (kind === 'fish') {
+      body = `<path d="M78 50 L98 32 Q92 52 98 72 Z" fill="${G}" ${S}/>
+<path d="M44 34 Q54 16 70 26 L64 36 Z M48 70 Q56 82 66 74 L60 66 Z" fill="${G}" ${S}/>
+<path d="M8 52 Q24 26 56 30 Q80 34 82 52 Q80 70 56 74 Q24 78 8 52 Z" fill="${G}" ${S}/>
+<path d="M30 40 Q36 52 30 64 M44 36 Q50 52 44 70 M58 38 Q64 52 58 68" stroke="${A}" stroke-width="1.8" fill="none" opacity=".6"/>
+<path d="M14 56 Q30 68 56 68" stroke="#fff" stroke-width="2" opacity=".2" fill="none"/>${E(20, 48)}<path d="M8 54 Q14 56 18 54" stroke="${D}" stroke-width="1.6" fill="none"/>`;
+    } else {
+      const ghost = /魂|鬼|灵/.test(n) && !/将|王/.test(n), giant = /傀|巨人|熊|猿|魈|山君/.test(n), armed = /兵|将|卒|统领|王|尊|魔/.test(n);
+      const horns = /魔|鬼|尊|山君|妖/.test(n) ? `<path d="M36 14 Q30 0 22 2 Q30 8 32 18 Z M52 14 Q58 0 66 2 Q58 8 56 18 Z" fill="#f3e6c8" ${S}/>` : '';
+      body = `${armed ? `<path d="M14 94 L22 6" stroke="#5a3a1a" stroke-width="3.4" stroke-linecap="round"/><path d="M22 6 L18 -6 L28 4 Z" fill="#d9dde6" ${S}/>` : ''}
+${ghost ? `<path d="M26 44 Q24 70 34 80 Q30 92 44 96 Q48 86 56 94 Q62 84 70 90 Q66 70 64 44 Z" fill="${G}" ${S} opacity=".85"/>`
+          : `<path d="M30 74 L26 94 H38 L42 76 M52 76 L56 94 H68 L62 74" fill="${D}" ${S}/><path d="M${giant ? 18 : 24} 40 Q44 30 ${giant ? 72 : 66} 40 L${giant ? 74 : 68} 78 Q44 84 ${giant ? 16 : 22} 78 Z" fill="${G}" ${S}/>`}
+${ghost ? '' : `<path d="M28 50 H62 M30 58 H60" stroke="${A}" stroke-width="2" opacity=".6"/>`}
+<path d="M${giant ? 18 : 24} 42 Q10 56 16 70" stroke="${D}" stroke-width="${giant ? 10 : 7}" stroke-linecap="round" fill="none"/><path d="M${giant ? 72 : 66} 42 Q80 58 72 70" stroke="${D}" stroke-width="${giant ? 10 : 7}" stroke-linecap="round" fill="none"/>
+<path d="M30 22 Q30 6 44 6 Q58 6 58 22 Q58 38 44 40 Q30 38 30 22 Z" fill="${G}" ${S}/>${horns}
+${E(38, 22, 2.4)}${E(50, 22, 2.4)}<path d="M38 32 Q44 35 50 32" stroke="${D}" stroke-width="1.8" fill="none"/>`;
+    }
+    const aura = boss ? `<ellipse cx="50" cy="56" rx="54" ry="46" fill="url(#h${k})"/>` : elite ? `<ellipse cx="50" cy="56" rx="50" ry="42" fill="url(#h${k})"/>` : '';
+    return `<svg viewBox="-6 -10 112 112" class="cre"><defs>
+<linearGradient id="b${k}" x1="0" y1="0" x2=".4" y2="1"><stop offset="0" stop-color="${A}"/><stop offset=".55" stop-color="${p[0]}"/><stop offset="1" stop-color="${D}"/></linearGradient>
+<radialGradient id="h${k}"><stop offset="0" stop-color="${boss ? '#ffb43a' : '#b86bff'}" stop-opacity=".55"/><stop offset="1" stop-color="${boss ? '#ff6a2a' : '#7b2fbf'}" stop-opacity="0"/></radialGradient></defs>
+${aura}<ellipse cx="50" cy="94" rx="34" ry="5" fill="#000" opacity=".35"/>${body}</svg>`;
+  }
+  // 主角（侧身朝右，法修持扇、体修持剑）
+  function hero(path) {
+    const k = id(), fa = path !== '体修', c = fa ? ['#9cc2f4', '#3b6db3', '#1f3f6e'] : ['#f4a493', '#b23a2c', '#5e1a12'];
+    const weapon = fa
+      ? `<g transform="translate(70 46) rotate(-20)"><path d="M0 0 L-14 -22 A26 26 0 0 1 14 -22 Z" fill="#f4ecd8" stroke="#8a6a2a" stroke-width="1.4"/><path d="M0 0 L-7 -24 M0 0 L0 -26 M0 0 L7 -24" stroke="#8a6a2a" stroke-width=".9"/><path d="M-12 -20 A24 24 0 0 1 12 -20" stroke="${c[1]}" stroke-width="3" fill="none"/></g>`
+      : `<path d="M66 54 L98 14" stroke="#e8eef6" stroke-width="3.6" stroke-linecap="round"/><path d="M66 54 L98 14" stroke="#fff" stroke-width="1" opacity=".8"/><path d="M62 52 L72 60 M64 58 L60 64" stroke="#c49a4e" stroke-width="3" stroke-linecap="round"/>`;
+    return `<svg viewBox="0 0 100 110" class="hero"><defs>
+<linearGradient id="r${k}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fbf6ea"/><stop offset="1" stop-color="#d9cdb4"/></linearGradient>
+<linearGradient id="o${k}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c[0]}"/><stop offset="1" stop-color="${c[2]}"/></linearGradient>
+<radialGradient id="g${k}"><stop offset="0" stop-color="${c[0]}" stop-opacity=".8"/><stop offset="1" stop-color="${c[1]}" stop-opacity="0"/></radialGradient></defs>
+<ellipse cx="46" cy="100" rx="34" ry="8" fill="url(#g${k})"/><ellipse cx="46" cy="101" rx="22" ry="3.5" fill="#000" opacity=".35"/>
+<path d="M30 30 Q14 60 18 100 Q30 92 36 100 Q40 70 38 40 Z" fill="url(#o${k})" opacity=".85"/>
+<path d="M34 38 Q46 32 58 38 L66 98 Q46 104 26 98 Z" fill="url(#r${k})" stroke="#8a7a5a" stroke-width="1"/>
+<path d="M46 36 L44 98" stroke="${c[1]}" stroke-width="2.4"/><path d="M30 64 Q46 60 62 64" stroke="${c[1]}" stroke-width="4"/>
+<path d="M28 96 Q46 102 66 96" stroke="${c[1]}" stroke-width="3" fill="none"/>
+<path d="M56 42 Q66 46 68 54" stroke="url(#r${k})" stroke-width="7" stroke-linecap="round" fill="none"/>
+<path d="M36 42 Q26 54 32 66" stroke="#e9dfc8" stroke-width="7" stroke-linecap="round" fill="none"/>
+${weapon}
+<path d="M36 20 Q36 8 47 8 Q58 8 58 20 Q58 32 47 33 Q36 32 36 20 Z" fill="#f3e3c8"/>
+<path d="M35 20 Q34 6 47 5 Q56 5 58 14 Q50 10 44 14 Q40 18 40 26 Z" fill="#1d1711"/><path d="M38 14 Q30 30 34 44" stroke="#1d1711" stroke-width="4" fill="none" stroke-linecap="round"/>
+<circle cx="46" cy="4" r="4" fill="#1d1711"/><path d="M42 4 H52" stroke="#c49a4e" stroke-width="1.6"/>
+<circle cx="53" cy="20" r="1.4" fill="#1d1711"/></svg>`;
+  }
+  return { creature, hero, kindOf, avatar, stone, power, nav, seal, aura, furnace, monster, landscape, mapThumb };
 })();

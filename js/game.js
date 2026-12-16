@@ -224,7 +224,7 @@ const G = {
   mapsOpen() { const r = ri(this.realm()); return DATA.maps.filter(m => ri(m.realm) <= Math.max(1, r)); },
   startBattle(mapId) {
     const s = this.s;
-    s.battle = { mapId, wave: 0, mons: [], hp: this.attrs().hp, shield: 0, shieldUntil: 0, buff: 0, buffUntil: 0, deadUntil: 0, cds: {}, mode: s.battle ? s.battle.mode : 3, monTimer: 0 };
+    s.battle = { mapId, wave: 0, mons: [], hp: this.attrs().hp, shield: 0, shieldUntil: 0, buff: 0, buffUntil: 0, deadUntil: 0, cds: {}, mode: s.battle ? s.battle.mode : 3, monTimer: 0, got: { stone: 0, yd: 0, sc: 0, kills: 0, t0: s.vsec }, drops: [] };
     this.spawn();
     this.log(`进入${DATA.maps.find(m => m.id === mapId).name}`, '');
   },
@@ -255,10 +255,12 @@ const G = {
   hit(atk, def, cr, cdm) { let d = atk * atk / (atk + def); if (rnd() < cr) d *= cdm; return d; },
   onKill(m, quiet) {
     const s = this.s, realm = DATA.maps.find(x => x.id === s.battle.mapId).realm, d = DROP[m.type];
-    s.stone += m.stone; s.stats.kills++;
+    const b = s.battle; if (!b.got) b.got = { stone: 0, yd: 0, sc: 0, kills: 0, t0: s.vsec }; if (!b.drops) b.drops = [];
+    s.stone += m.stone; s.stats.kills++; b.got.stone += m.stone; b.got.kills++;
     let got = [];
-    if (rnd() < d.yd) { for (let i = 0; i < d.ydN; i++) { const q = rollQ(d.q); s.yaodan[realm][q]++; got.push(Q_NAMES[q] + '品妖丹'); } }
-    if (rnd() < d.sc) { const q = rollQ(d.q); s.shoucai[realm][q]++; got.push(Q_NAMES[q] + '品兽材'); }
+    const drop = (t, q) => { b.drops.unshift({ t, q, realm, at: s.vsec }); if (b.drops.length > 6) b.drops.length = 6; };
+    if (rnd() < d.yd) { for (let i = 0; i < d.ydN; i++) { const q = rollQ(d.q); s.yaodan[realm][q]++; b.got.yd++; drop('妖丹', q); got.push(Q_NAMES[q] + '品妖丹'); } }
+    if (rnd() < d.sc) { const q = rollQ(d.q); s.shoucai[realm][q]++; b.got.sc++; drop('兽材', q); got.push(Q_NAMES[q] + '品兽材'); }
     if (!quiet && (m.type !== '普通' || got.some(g => g[0] === '紫' || g[0] === '金'))) this.log(`击杀${m.name}，获得 灵石 ${m.stone}${got.length ? '、' + got.join('、') : ''}`, m.type === '首领' ? 'gold' : '');
   },
   battleStep(quiet) {

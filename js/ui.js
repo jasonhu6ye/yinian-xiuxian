@@ -125,62 +125,149 @@ function shBreak() {
   return `<h3>突破</h3>${body}`;
 }
 
-// ---------- 历练（刷怪） ----------
+// ---------- 历练（整屏战场） ----------
+const FOE_POS = { 1: [[72, 62]], 2: [[66, 44], [82, 74]], 3: [[68, 34], [86, 58], [64, 82]], 4: [[64, 30], [84, 46], [62, 68], [84, 88]] };
 function pBattle() {
   const s = S(), b = s.battle;
-  let html = '';
-  if (b) {
-    const map = DATA.maps.find(m => m.id === b.mapId);
-    html += `<div class="field">${Art.landscape(map.realm, map.id * 13)}
-      <div class="mapName">${map.name}</div><div class="wave" id="bWave"></div>
-      <div class="foes" id="foes"></div>
-      <div class="me"><div class="row"><b>${s.name}</b><span id="bMeT" class="muted2"></span></div><div class="hp mine"><i id="bMe"></i></div>
-        <div class="tre" id="tre"></div></div>
-      <div class="modes">${[1, 2, 3, 4].map(n => `<button class="btn sm ${b.mode === n ? 'gold' : 'ghost2'}" data-act="mode" data-v="${n}">${n} 只${n === 4 ? '·香' : ''}</button>`).join('')}
-        <button class="btn sm ghost2" data-act="stop">撤退</button></div>
-      <div class="wave" id="bInc" style="margin-top:6px"></div>
-    </div>`;
-  }
-  html += `<div class="card maps"><h3>${b ? '换个地方' : '选择历练之地'}</h3>${G.mapsOpen().slice().reverse().map(m => {
-    const boss = m.mons.find(x => x.type === '首领');
-    return `<div class="m"><div class="mi">${Art.mapThumb(m)}</div><div class="tx"><b>${m.name}</b><div class="muted">${m.realm}${m.stage !== '—' ? m.stage : ''} · 首领 ${boss.name}</div></div>
-      <button class="btn sm ${b && b.mapId === m.id ? 'ghost' : ''}" data-act="fight" data-v="${m.id}">${b && b.mapId === m.id ? '重进' : '前往'}</button></div>`;
-  }).join('')}
-  <div class="muted" style="margin-top:8px">历练会一直进行到你撤退，离线时也会继续（最多 28 小时）。每第 10 波可能出精英，每第 50 波必出首领。</div></div>`;
-  UI.prev.wave = null;
-  return html;
+  if (!b) return pMapSelect();
+  const map = DATA.maps.find(m => m.id === b.mapId);
+  UI.prev.wave = null; UI.prev.cds = {}; UI.prev.meHp = null;
+  return `<div class="bf" id="bf">${Art.landscape(map.realm, map.id * 13)}<div class="fog"></div><div class="ground"></div>
+    <div class="bTop"><div class="plq">${map.name}</div>
+      <div class="wv"><span id="bWave"></span><div class="bossbar"><i id="bBoss"></i></div><span id="bBossT"></span></div></div>
+    <div class="stage" id="stage">
+      <div class="heroW" id="heroW">${Art.hero(s.path)}<div class="heroSt" id="heroSt"></div></div>
+      <div id="foes"></div>
+    </div>
+    <div class="drops" id="drops"></div>
+    <div class="banner" id="banner"></div>
+    <div class="dock">
+      <div class="meRow"><b>${s.name}</b><span id="bMeT"></span></div>
+      <div class="hp mine big"><i id="bMe"></i><span id="bMeN"></span></div>
+      <div class="tre" id="tre"></div>
+      <div class="loot" id="loot"></div>
+      <div class="ctl">${[1, 2, 3, 4].map(n => `<button class="chipb ${b.mode === n ? 'on' : ''}" data-act="mode" data-v="${n}">${n}只${n === 4 ? `<small>香</small>` : ''}</button>`).join('')}
+        <button class="chipb" data-act="sheet" data-v="maps">地图</button><button class="chipb red" data-act="stop">撤退</button></div>
+    </div>
+  </div>`;
+}
+function mapCard(m, cur) {
+  const lineup = m.mons.map(x => `<span class="mm ${x.type}">${Art.creature(x, m.realm)}</span>`).join('');
+  const boss = m.mons.find(x => x.type === '首领');
+  return `<div class="mapc"><div class="mbg">${Art.mapThumb(m)}</div>
+    <div class="mtx"><b>${m.name}</b><span>${m.realm}${m.stage !== '—' ? m.stage : ''} · 首领 ${boss.name}</span></div>
+    <div class="lineup">${lineup}</div>
+    <button class="btn sm ${cur ? 'ghost2' : 'gold'}" data-act="fight" data-v="${m.id}">${cur ? '重进' : '前往'}</button></div>`;
+}
+function pMapSelect() {
+  return `<div class="card"><h3>选择历练之地</h3><div class="muted" style="text-align:center;margin-bottom:8px">历练会一直进行到你撤退，离线时也继续（最多 28 小时）<br>每第 10 波可能出精英，每第 50 波必出首领</div>
+    ${G.mapsOpen().slice().reverse().map(m => mapCard(m)).join('')}</div>`;
+}
+function shMaps() {
+  const b = S().battle;
+  return `<h3>换个地方</h3>${G.mapsOpen().slice().reverse().map(m => mapCard(m, b && b.mapId === m.id)).join('')}`;
+}
+function fxAt(el, cls, html, ms) {
+  const f = document.createElement('div'); f.className = cls; f.innerHTML = html; el.appendChild(f); setTimeout(() => f.remove(), ms || 1000); return f;
+}
+function centerOf(el, host) {
+  const a = el.getBoundingClientRect(), h = host.getBoundingClientRect();
+  return [a.left - h.left + a.width / 2, a.top - h.top + a.height / 2];
+}
+function shoot(fromEl, toEl, cls, html, dur) {
+  const st = $('stage'); if (!st || !fromEl || !toEl) return;
+  const [x1, y1] = centerOf(fromEl, st), [x2, y2] = centerOf(toEl, st);
+  const f = fxAt(st, 'bolt ' + cls, html || '', dur + 50);
+  f.style.left = x1 + 'px'; f.style.top = y1 + 'px';
+  const ang = Math.atan2(y2 - y1, x2 - x1) * 180 / Math.PI;
+  if (f.animate) f.animate([{ transform: `translate(-50%,-50%) rotate(${ang}deg) scale(.6)`, opacity: .2 }, { opacity: 1, offset: .2 }, { transform: `translate(calc(-50% + ${x2 - x1}px), calc(-50% + ${y2 - y1}px)) rotate(${ang}deg) scale(1.1)`, opacity: 1 }], { duration: dur, easing: 'ease-in' });
+}
+function showBanner(txt, cls) {
+  const bn = $('banner'); if (!bn) return;
+  bn.className = 'banner ' + (cls || ''); bn.textContent = txt; void bn.offsetWidth; bn.classList.add('show');
 }
 function liveBattle() {
   const s = S(), b = s.battle; if (!b || !$('foes')) return;
-  const map = DATA.maps.find(m => m.id === b.mapId), a = G.attrs();
+  const map = DATA.maps.find(m => m.id === b.mapId), a = G.attrs(), hero = $('heroW');
+  // 新一波
   if (UI.prev.wave !== b.wave || UI.prev.mapId !== b.mapId) {
+    const pos = FOE_POS[b.mons.length] || FOE_POS[3];
+    $('foes').innerHTML = b.mons.map((m, i) => `<div class="foe ${m.type}" id="foe${i}" style="left:${pos[i][0]}%;top:${pos[i][1]}%;--d:${(i * .4).toFixed(1)}s">
+      <div class="fbar"><span>${m.type !== '普通' ? `<em class="tag ${m.type}">${m.type}</em>` : ''}${m.name}</span><div class="hp"><i></i></div></div>${Art.creature(m, map.realm)}</div>`).join('');
+    if (UI.prev.wave != null) {
+      const top = b.mons[0];
+      if (top.type === '首领') showBanner(`首领现身 · ${top.name}`, 'boss');
+      else if (top.type === '精英') showBanner(`精英出没 · ${top.name}`, 'elite');
+      else showBanner(`第 ${b.wave} 波`);
+    }
     UI.prev.wave = b.wave; UI.prev.mapId = b.mapId; UI.prev.hps = b.mons.map(m => m.hp);
-    $('foes').innerHTML = b.mons.map((m, i) => `<div class="foe ${m.type}" id="foe${i}">${Art.monster(m, map.realm)}<div class="fn">${m.type !== '普通' ? `<span class="tag ${m.type}">${m.type}</span>` : ''}${m.name}</div><div class="hp"><i></i></div></div>`).join('');
   }
+  // 法宝释放
+  const isFa = s.path === '法修';
+  ['法宝1', '法宝2', '法宝3'].forEach(sl => {
+    const v = b.cds[sl] || 0, it = s.gear.find(g => g.id === s.equip[sl]);
+    if (it && UI.prev.cds[sl] != null && v > UI.prev.cds[sl]) {
+      const def = G.gearDef(it), tg = b.mons.findIndex(m => m.hp > 0 || UI.prev.hps[b.mons.indexOf(m)] > 0);
+      fxAt(hero, 'cast', def.name, 1300);
+      if (['符', '鼎', '葫芦'].includes(it.type) && $('foe' + Math.max(0, tg))) shoot(hero, $('foe' + Math.max(0, tg)), 'tre', icon(it.type, it.realm, it.q), 520);
+      else fxAt(hero, 'ring ' + it.type, '', 900);
+    }
+    UI.prev.cds[sl] = v;
+  });
+  // 妖兽受击
+  let shotDone = false;
   b.mons.forEach((m, i) => {
     const el = $('foe' + i); if (!el) return;
     el.querySelector('.hp i').style.width = Math.max(0, m.hp / m.maxhp * 100) + '%';
-    el.classList.toggle('dead', m.hp <= 0);
     const d = UI.prev.hps[i] - Math.max(0, m.hp);
     if (d > 0.5) {
-      const f = document.createElement('div'); f.className = 'dmg' + (d > m.maxhp * .25 ? ' crit' : ''); f.textContent = '-' + fmt(d);
-      el.appendChild(f); setTimeout(() => f.remove(), 1000);
-      el.classList.remove('hit'); void el.offsetWidth; el.classList.add('hit');
-    }
+      if (!shotDone) { shoot(hero, el, isFa ? 'fa' : 'ti', '', 260); shotDone = true; }
+      setTimeout(() => {
+        fxAt(el, 'dmg' + (d > m.maxhp * .25 ? ' crit' : ''), '-' + fmt(d), 1000);
+        fxAt(el, 'spark ' + (isFa ? 'fa' : 'ti'), '', 400);
+        el.classList.remove('hit'); void el.offsetWidth; el.classList.add('hit');
+        el.classList.toggle('dead', m.hp <= 0);
+      }, 240);
+    } else el.classList.toggle('dead', m.hp <= 0);
     UI.prev.hps[i] = Math.max(0, m.hp);
   });
-  $('bWave').textContent = `第 ${b.wave} 波 · 累计击杀 ${fmt(s.stats.kills)}`;
+  // 主角受击
+  if (UI.prev.meHp != null && b.hp < UI.prev.meHp - 0.5 && !b.deadUntil) {
+    fxAt(hero, 'dmg me', '-' + fmt(UI.prev.meHp - b.hp), 1000);
+    hero.classList.remove('hurt'); void hero.offsetWidth; hero.classList.add('hurt');
+  }
+  UI.prev.meHp = b.hp;
+  hero.classList.toggle('down', !!b.deadUntil);
+  // 文字和条
+  const toBoss = 50 - (b.wave % 50 || 50) + (b.wave % 50 === 0 ? 0 : 0);
+  $('bWave').textContent = `第 ${b.wave} 波`;
+  $('bBoss').style.width = ((b.wave % 50 || 50) / 50 * 100) + '%';
+  $('bBossT').textContent = b.wave % 50 === 0 ? '首领战' : `${toBoss} 波后首领`;
   $('bMe').style.width = Math.max(0, b.hp / a.hp * 100) + '%';
-  $('bMeT').innerHTML = b.deadUntil ? `<span style="color:#ff9c8a">重伤调息，${timeStr(b.deadUntil - s.vsec)}后再战</span>`
-    : `气血 ${fmt(Math.max(0, b.hp))} / ${fmt(a.hp)}${s.vsec < b.shieldUntil && b.shield > 0 ? ` · 护盾 ${fmt(b.shield)}` : ''}${s.vsec < b.buffUntil ? ` · 激荡 +${pct(b.buff)}` : ''}`;
+  $('bMeN').textContent = `${fmt(Math.max(0, b.hp))} / ${fmt(a.hp)}`;
+  const st = [];
+  if (b.deadUntil) st.push(`<span class="st bad">重伤调息 ${timeStr(b.deadUntil - s.vsec)}</span>`);
+  if (s.vsec < b.shieldUntil && b.shield > 0) st.push(`<span class="st sh">护盾 ${fmt(b.shield)}</span>`);
+  if (s.vsec < b.buffUntil) st.push(`<span class="st bf2">激荡 +${pct(b.buff)}</span>`);
+  const inc = s.incenseUntil - s.vsec;
+  if (inc > 0) st.push(`<span class="st inc">引魔香 ${timeStr(inc)}</span>`);
+  $('bMeT').innerHTML = st.join('');
+  $('heroSt').innerHTML = b.deadUntil ? '调息中' : '';
   $('tre').innerHTML = ['法宝1', '法宝2', '法宝3'].map(sl => {
     const it = s.gear.find(g => g.id === s.equip[sl]);
-    if (!it) return `<div class="t"><div class="empty sm"></div></div>`;
+    if (!it) return `<div class="t"><div class="empty sm"></div><span>未装备</span></div>`;
     const t = G.treasure(it), cd = Math.max(0, (b.cds[sl] || 0) - s.vsec);
-    return `<div class="t">${icon(it.type, it.realm, it.q)}${cd > 0 ? `<div class="cd" style="--p:${cd / t.cool * 100}%">${cd}</div>` : ''}</div>`;
+    return `<div class="t ${cd ? '' : 'ready'}">${icon(it.type, it.realm, it.q)}${cd > 0 ? `<div class="cd" style="--p:${cd / t.cool * 100}%">${cd}</div>` : ''}<span>${G.gearDef(it).name}</span></div>`;
   }).join('');
-  const inc = s.incenseUntil - s.vsec;
-  $('bInc').textContent = `引魔香 ${s.incense} 支${inc > 0 ? ` · 燃烧中，剩 ${timeStr(inc)}` : ' · 每波 4 只需要点燃一支（30 分钟）'}`;
+  const g = b.got || { stone: 0, yd: 0, sc: 0, kills: 0, t0: s.vsec };
+  $('loot').innerHTML = `<span>本次历练 ${timeStr(s.vsec - g.t0)}</span><span>击杀 <b>${fmt(g.kills)}</b></span><span class="ic">${Art.stone()}<b>${fmt(g.stone)}</b></span><span class="ic">${Icons.bare('妖丹', map.realm, 2)}<b>${g.yd}</b></span><span class="ic">${Icons.bare('兽材', map.realm, 2)}<b>${g.sc}</b></span>`;
+  // 掉落提示
+  const dr = (b.drops || []).filter(x => s.vsec - x.at < 6);
+  const key = dr.map(x => x.at + x.t + x.q).join();
+  if (key !== UI.prev.dropKey) {
+    UI.prev.dropKey = key;
+    $('drops').innerHTML = dr.map(x => `<div class="drop q${x.q}">${icon(x.t, x.realm, x.q)}<span>${Q_NAMES[x.q]}品${x.t}</span></div>`).join('');
+  }
 }
 
 // ---------- 丹炉 ----------
@@ -324,11 +411,11 @@ function pSave() {
 
 // ---------- 渲染 ----------
 const PAGES = { 洞府: pDongfu, 历练: pBattle, 丹炉: pFurnace, 行囊: pBag, 坊市: pShop, 存档: pSave };
-const SHEETS = { pill: shPill, attr: shAttr, log: shLog, break: shBreak, craft: shCraft, item: shItem };
+const SHEETS = { maps: shMaps, pill: shPill, attr: shAttr, log: shLog, break: shBreak, craft: shCraft, item: shItem };
 function render() {
   if (!S()) return;
   document.body.classList.toggle('ti', S().path === '体修');
-  document.body.classList.toggle('home', UI.tab === '洞府');
+  document.body.classList.toggle('home', UI.tab === '洞府' || (UI.tab === '历练' && !!S().battle));
   renderTop(); renderTabs();
   $('panel').innerHTML = PAGES[UI.tab]();
   if (UI.tab === '存档') $('file').onchange = onFile;
@@ -406,7 +493,7 @@ document.addEventListener('click', e => {
       alertBox(ok ? `晋升 <b>${G.layer().n}</b>` : s.log[0].msg, ok ? '突破成功' : '突破失败'); return;
     }
     case 'eat': G.eatPill(d.r, +d.q); if (UI.tab === '洞府') { full = false; floatText(s.log[0].msg.replace(/.*修为/, '修为')); } break;
-    case 'fight': G.startBattle(+d.v); window.scrollTo(0, 0); break;
+    case 'fight': G.startBattle(+d.v); UI.sheet = null; window.scrollTo(0, 0); break;
     case 'stop': G.stopBattle(); break;
     case 'mode': G.setMode(+d.v); break;
     case 'upf': G.upgradeFurnace(d.v); break;
