@@ -229,14 +229,15 @@ const G = {
     if (item.type === '玉佩') return ['饰品'];
     return ['法宝1', '法宝2', '法宝3'];
   },
-  equipItem(id) {
+  equipItem(id, want) {
     const s = this.s, it = s.gear.find(g => g.id === id); if (!it) return;
     if (ri(it.realm) > ri(this.realm())) return this.log(`需要达到${it.realm}才能穿戴`, 'bad');
     const slots = this.slotsFor(it);
-    if (slots.length > 1) { // 法宝：同类型替换，否则找空位
-      const same = slots.find(sl => { const e = s.gear.find(g => g.id === s.equip[sl]); return e && e.type === it.type; });
+    if (want && slots.includes(want)) s.equip[want] = id;
+    else if (slots.length > 1) { // 法宝：可以带三件相同的；先放空位，没空位就换掉最弱的一件
       const free = slots.find(sl => !s.equip[sl]);
-      s.equip[same || free || slots[0]] = id;
+      const sc = sl => { const e = s.gear.find(g => g.id === s.equip[sl]); return e ? this.gearScore(e) : -1; };
+      s.equip[free || slots.slice().sort((a, b) => sc(a) - sc(b))[0]] = id;
     } else s.equip[slots[0]] = id;
     if (s.battle) s.battle.cds = {};
   },
@@ -250,9 +251,8 @@ const G = {
     set('武器', best(ok.filter(g => this.slotsFor(g)[0] === '武器')));
     set('防具', best(ok.filter(g => this.slotsFor(g)[0] === '防具')));
     set('饰品', best(ok.filter(g => this.slotsFor(g)[0] === '饰品')));
-    const tr = PATH_TYPES[s.path].法宝.map(t => best(ok.filter(g => g.type === t))).filter(Boolean).sort((a, b) => this.gearScore(b) - this.gearScore(a));
-    const more = ok.filter(g => this.slotsFor(g).length > 1 && !tr.includes(g)).sort((a, b) => this.gearScore(b) - this.gearScore(a));
-    const pick = [...tr, ...more].slice(0, 3);
+    // 法宝：三个栏位取评分最高的三件，可以是相同的法宝
+    const pick = ok.filter(g => this.slotsFor(g).length > 1).sort((a, b) => this.gearScore(b) - this.gearScore(a)).slice(0, 3);
     ['法宝1', '法宝2', '法宝3'].forEach((sl, i) => set(sl, pick[i]));
     if (n && s.battle) s.battle.cds = {};
     this.log(n ? `一键装备：换上 ${n} 件` : '已经是最好的装备了', n ? 'good' : '');

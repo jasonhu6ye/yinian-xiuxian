@@ -684,7 +684,7 @@ document.addEventListener('click', e => {
   switch (act) {
     case 'avatar': if (s.avatar) { UI.sheet = { kind: 'avatar' }; renderSheet(); } else $('avFile').click(); return;
     case 'autoEq': G.autoEquip(); break;
-    case 'slotPick': UI.sheet = { kind: 'slotPick', sl: d.v }; renderSheet(); return;
+    case 'slotPick': UI.sheet = { kind: 'slotPick', sl: d.v }; UI.pickSlot = d.v; renderSheet(); return;
     case 'soon': alertBox(`${d.v}系统以后开放`); return;
     case 'avUp': $('avFile').click(); return;
     case 'avDel': s.avatar = null; UI.sheet = null; save(); render(); return;
@@ -709,7 +709,7 @@ document.addEventListener('click', e => {
     case 'stackOpen': UI.sheet = { kind: 'stack', t: d.t, r: d.r, q: +d.q }; renderSheet(); return;
     case 'eatStack': G.eatPill(UI.sheet.r, UI.sheet.q); break;
     case 'goFurnace': UI.forge = d.v === '1'; UI.tab = '丹炉'; UI.sheet = { kind: 'recipes' }; render(); return;
-    case 'itemOpen': UI.sheet = { kind: 'item', id: +d.v }; renderSheet(); return;
+    case 'itemOpen': if (!UI.sheet || UI.sheet.kind !== 'slotPick') UI.pickSlot = null; UI.sheet = { kind: 'item', id: +d.v }; renderSheet(); return;
     case 'pjAdd': { const to = G.canBreak().to; const used = UI.pjSel.filter(x => x === +d.v).length; if (UI.pjSel.length < PJ_MAX && s.pj[to] && s.pj[to][+d.v] > used) UI.pjSel.push(+d.v); break; }
     case 'pjClear': UI.pjSel = []; break;
     case 'break': {
@@ -723,7 +723,7 @@ document.addEventListener('click', e => {
     case 'modeNext': { const b = s.battle; if (!b) return; let n = b.mode % 4 + 1; if (n === 4 && s.incense <= 0 && s.vsec >= s.incenseUntil) n = 1; G.setMode(n); break; }
     case 'upf': G.upgradeFurnace(d.v); break;
     case 'buy': G.buyRecipe(d.k, d.r, d.t); break;
-    case 'eq': G.equipItem(+d.v); UI.sheet = null; break;
+    case 'eq': G.equipItem(+d.v, UI.pickSlot); UI.pickSlot = null; UI.sheet = null; break;
     case 'uneq': G.unequip(d.v); UI.sheet = null; break;
     case 'drop': G.discard(+d.v); UI.sheet = null; break;
     case 'saveNow': save(); return;
