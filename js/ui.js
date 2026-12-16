@@ -6,7 +6,7 @@ const UI = {
   lastSave: 0,
   sheet: null,        // 当前打开的弹层 { kind, ... }
   prev: {},           // 上一秒的状态，用来做飘字
-  TABS: ['洞府', '历练', '丹炉', '行囊', '坊市', '存档'],
+  TABS: ['人物', '洞府', '历练', '丹炉', '行囊', '坊市', '存档'],
 };
 const $ = id => document.getElementById(id);
 const S = () => G.s;
@@ -450,6 +450,37 @@ function shCraftDone() {
     <div style="text-align:center;margin-top:14px"><button class="btn gold big" data-act="collect">收 取</button></div>`;
 }
 
+// ---------- 人物 ----------
+function pChar() {
+  const s = S(), a = G.attrs(), l = G.layer();
+  const slot = sl => { const it = s.gear.find(g => g.id === s.equip[sl]);
+    return it ? `<div class="eq q${it.q}" data-act="itemOpen" data-v="${it.id}">${icon(it.type, it.realm, it.q)}<span class="eqn q${it.q}">${G.gearDef(it).name}</span></div>`
+      : `<div class="eq none" data-act="slotPick" data-v="${sl}"><div class="empty"></div><span class="eqn">${sl}</span></div>`; };
+  const fmtA = v => fmt(v), P = v => pct(v);
+  const rows = [['物攻', fmtA(a.pa)], ['物防', fmtA(a.pd)], ['法攻', fmtA(a.ma)], ['法防', fmtA(a.md)], ['会心', P(a.cr)], ['会心倍率', P(a.cdm)],
+    ['法宝增伤', P(a.fz)], ['法宝减伤', P(a.fj)], ['神通增伤', '0%'], ['神通减伤', '0%'], ['怪物伤害加成', '0%']];
+  return `<div class="chr ${s.path === '体修' ? 'ti' : 'fa'}">
+    <div class="chHead"><div class="chName">${s.name}<span class="chPath">${s.path}</span></div><div class="chPow">${Art.power()}<b>${fmt(a.power)}</b></div></div>
+    <div class="chSub">${l.n} · 道龄 ${G.daoYears()} 年</div>
+    <div class="chBody">
+      <div class="chPor"><div class="halo"></div><div class="chAva" data-act="avatar">${myAvatar()}<i class="avEdit">换</i></div>
+        <div class="chSide"><button class="inkb" data-act="soon" data-v="功法"><b>功</b><b>法</b></button><button class="inkb" data-act="soon" data-v="古宝"><b>古</b><b>宝</b></button><button class="inkb" data-act="soon" data-v="神通"><b>神</b><b>通</b></button></div></div>
+      <div class="chEq"><div class="eqg">${slot('武器')}${slot('防具')}${slot('饰品')}</div><div class="eqLine"></div><div class="eqg">${slot('法宝1')}${slot('法宝2')}${slot('法宝3')}</div>
+        <button class="oneKey" data-act="autoEq">一键装备</button></div>
+    </div>
+    <div class="chBars"><div class="cbl"><span>气血</span><b>${fmt(a.hp)}</b></div><div class="cbar hp"></div>
+      <div class="cbl"><span>真元</span><b>${fmt(a.mp)}</b></div><div class="cbar mp"></div></div>
+    <div class="chAttr"><div class="cat">属性</div><div class="cag">${rows.map(r => `<div><span>${r[0]}：</span><b>${r[1]}</b></div>`).join('')}</div>
+      <div class="muted2" style="margin-top:6px">神通、怪物伤害加成以后由神通、古宝、功法提供</div></div>
+  </div>`;
+}
+function shSlotPick() {
+  const s = S(), sl = UI.sheet.sl, want = sl.startsWith('法宝') ? g => G.slotsFor(g).length > 1 : g => G.slotsFor(g)[0] === sl;
+  const list = s.gear.filter(g => want(g) && !Object.values(s.equip).includes(g.id)).sort((a, b) => G.gearScore(b) - G.gearScore(a));
+  return `<h3>${sl}</h3>${list.length ? `<div class="grid">${list.map(it => `<div class="slot" data-act="itemOpen" data-v="${it.id}">${icon(it.type, it.realm, it.q)}<div class="nm q${it.q}">${G.gearDef(it).name}</div><div class="muted">${it.realm}</div></div>`).join('')}</div>`
+    : '<div class="emptyTip">没有可穿戴的装备<br><span class="muted">历练取得兽材，到丹炉锻造</span></div>'}`;
+}
+
 // ---------- 行囊 ----------
 const ATTR_N = { hp: '气血', mp: '真元', pa: '物攻', ma: '法攻', pd: '物防', md: '法防', cr: '会心', cdm: '会心倍率', fz: '法宝增伤', fj: '法宝减伤' };
 function statLine(it) {
@@ -461,11 +492,7 @@ function statLine(it) {
 }
 function pBag() {
   const s = S(), cat = UI.bagCat || '丹药';
-  let html = `<div class="card"><h3>穿戴</h3><div class="grid g3">${SLOTS.map(sl => {
-    const it = s.gear.find(g => g.id === s.equip[sl]);
-    return it ? `<div class="slot" data-act="itemOpen" data-v="${it.id}">${icon(it.type, it.realm, it.q)}<div class="nm q${it.q}">${G.gearDef(it).name}</div><div class="muted">${sl}</div></div>`
-      : `<div class="slot"><div class="empty"></div><div class="muted">${sl}</div></div>`;
-  }).join('')}</div></div>`;
+  let html = '';
   const CATS = ['丹药', '材料', '装备', '其他'];
   html += `<div class="bagTabs">${CATS.map(c => `<button class="${c === cat ? 'on' : ''}" data-act="bagCat" data-v="${c}">${c}</button>`).join('')}</div><div class="card bagCard">`;
   const cell = (t, r, q, n, nm, act) => `<div class="slot" ${act || ''}>${icon(t, r, q)}<span class="cnt">${n}</span><div class="nm q${q}">${nm}</div></div>`;
@@ -560,12 +587,13 @@ function pSave() {
 }
 
 // ---------- 渲染 ----------
-const PAGES = { 洞府: pDongfu, 历练: pBattle, 丹炉: pFurnace, 行囊: pBag, 坊市: pShop, 存档: pSave };
-const SHEETS = { avatar: () => `<h3>头像</h3><div style="width:120px;margin:6px auto 14px" class="ava big">${myAvatar()}</div><div class="row" style="justify-content:center"><button class="btn gold" data-act="avUp">上传新头像</button><button class="btn ghost" data-act="avDel">恢复默认</button></div><div class="muted" style="text-align:center;margin-top:8px">图片会裁成正方形，保存在存档里</div>`, stack: shStack, recipes: shRecipes, furnInfo: shFurnInfo, furnUp: shFurnUp, craftDone: shCraftDone, maps: shMaps, pill: shPill, attr: shAttr, log: shLog, break: shBreak, craft: shCraft, item: shItem };
+const PAGES = { 人物: pChar, 洞府: pDongfu, 历练: pBattle, 丹炉: pFurnace, 行囊: pBag, 坊市: pShop, 存档: pSave };
+const SHEETS = { slotPick: shSlotPick, avatar: () => `<h3>头像</h3><div style="width:120px;margin:6px auto 14px" class="ava big">${myAvatar()}</div><div class="row" style="justify-content:center"><button class="btn gold" data-act="avUp">上传新头像</button><button class="btn ghost" data-act="avDel">恢复默认</button></div><div class="muted" style="text-align:center;margin-top:8px">图片会裁成正方形，保存在存档里</div>`, stack: shStack, recipes: shRecipes, furnInfo: shFurnInfo, furnUp: shFurnUp, craftDone: shCraftDone, maps: shMaps, pill: shPill, attr: shAttr, log: shLog, break: shBreak, craft: shCraft, item: shItem };
 function render() {
   if (!S()) return;
   document.body.classList.toggle('ti', S().path === '体修');
-  document.body.classList.toggle('home', UI.tab === '洞府' || UI.tab === '丹炉');
+  document.body.classList.toggle('home', UI.tab === '洞府' || UI.tab === '丹炉' || UI.tab === '人物');
+  document.body.classList.toggle('char', UI.tab === '人物');
   renderTop(); renderTabs();
   $('panel').innerHTML = PAGES[UI.tab]();
   if (UI.tab === '存档') $('file').onchange = onFile;
@@ -589,6 +617,7 @@ function live(first) {
   }
   if (UI.tab === '历练') liveBattle();
   if (UI.tab === '丹炉') liveFurnace();
+  if (UI.tab === '人物' && !UI.sheet) { const k = s.layer + ':' + G.attrs().power + ':' + G.daoYears(); if (k !== UI.prev.chKey) { UI.prev.chKey = k; if (!first) $('panel').innerHTML = pChar(); } }
   if (UI.sheet && (UI.sheet.kind === 'log' || UI.sheet.kind === 'break') && !first) renderSheet();
   UI.prev.layer = s.layer; UI.prev.exp = s.exp; UI.prev.tick = s.tickAcc;
 }
@@ -626,6 +655,9 @@ document.addEventListener('click', e => {
   let full = true;
   switch (act) {
     case 'avatar': if (s.avatar) { UI.sheet = { kind: 'avatar' }; renderSheet(); } else $('avFile').click(); return;
+    case 'autoEq': G.autoEquip(); break;
+    case 'slotPick': UI.sheet = { kind: 'slotPick', sl: d.v }; renderSheet(); return;
+    case 'soon': alertBox(`${d.v}系统以后开放`); return;
     case 'avUp': $('avFile').click(); return;
     case 'avDel': s.avatar = null; UI.sheet = null; save(); render(); return;
     case 'sheet': UI.sheet = { kind: d.v }; if (d.v === 'break') UI.pjSel = []; renderSheet(); return;

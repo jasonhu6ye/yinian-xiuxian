@@ -241,6 +241,22 @@ const G = {
     if (s.battle) s.battle.cds = {};
   },
   unequip(slot) { this.s.equip[slot] = null; },
+  // 一键装备：每个栏位换上评分最高的（法宝取三种类型各一件）
+  gearScore(it) { const st = this.itemStats(it); return 0.1 * (st.hp || 0) + 0.2 * (st.mp || 0) + (st.pa || 0) + (st.ma || 0) + (st.pd || 0) + (st.md || 0) + 200 * ((st.cr || 0) + (st.cdm || 0) * .3 + (st.fz || 0) + (st.fj || 0)) + (this.gearDef(it).mul || 0) * 100 * Q_MUL[it.q] * (ri(it.realm) + 1); },
+  autoEquip() {
+    const s = this.s, ok = s.gear.filter(g => ri(g.realm) <= ri(this.realm()) && this.gearDef(g));
+    const best = list => list.sort((a, b) => this.gearScore(b) - this.gearScore(a))[0];
+    let n = 0; const set = (sl, it) => { if (it && s.equip[sl] !== it.id) { s.equip[sl] = it.id; n++; } };
+    set('武器', best(ok.filter(g => this.slotsFor(g)[0] === '武器')));
+    set('防具', best(ok.filter(g => this.slotsFor(g)[0] === '防具')));
+    set('饰品', best(ok.filter(g => this.slotsFor(g)[0] === '饰品')));
+    const tr = PATH_TYPES[s.path].法宝.map(t => best(ok.filter(g => g.type === t))).filter(Boolean).sort((a, b) => this.gearScore(b) - this.gearScore(a));
+    const more = ok.filter(g => this.slotsFor(g).length > 1 && !tr.includes(g)).sort((a, b) => this.gearScore(b) - this.gearScore(a));
+    const pick = [...tr, ...more].slice(0, 3);
+    ['法宝1', '法宝2', '法宝3'].forEach((sl, i) => set(sl, pick[i]));
+    if (n && s.battle) s.battle.cds = {};
+    this.log(n ? `一键装备：换上 ${n} 件` : '已经是最好的装备了', n ? 'good' : '');
+  },
   discard(id) {
     const s = this.s;
     for (const k in s.equip) if (s.equip[k] === id) s.equip[k] = null;
