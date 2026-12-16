@@ -1,302 +1,441 @@
 // 一念修仙：界面
 const UI = {
   tab: '洞府',
+  forge: false,       // 丹炉页：false=炼丹 true=锻造
   pjSel: [],          // 突破时选中的破境丹品质
   lastSave: 0,
-  TABS: ['洞府', '刷怪', '炼丹', '锻造', '背包', '坊市', '存档'],
+  sheet: null,        // 当前打开的弹层 { kind, ... }
+  prev: {},           // 上一秒的状态，用来做飘字
+  TABS: ['洞府', '历练', '丹炉', '行囊', '坊市', '存档'],
 };
 const $ = id => document.getElementById(id);
 const S = () => G.s;
 const icon = (t, r, q) => Icons.get(t, r, q, S() && S().path);
 const timeStr = sec => { sec = Math.max(0, Math.ceil(sec)); const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), s = sec % 60; return h ? `${h}时${m}分` : m ? `${m}分${s}秒` : `${s}秒`; };
-const pct = v => (v * 100).toFixed(v < 0.1 ? 1 : 0) + '%';
+const pct = v => (v * 100).toFixed(v < 0.1 && v > 0 ? 1 : 0) + '%';
+const Q5 = [0, 1, 2, 3, 4];
+const stoneTx = n => `<span class="price">${Art.stone()}${fmt(n)}</span>`;
 
+// ---------- 顶部 ----------
 function renderTop() {
-  const s = S(), l = G.layer(), a = G.attrs();
-  const need = l.need, p = Math.min(1, s.exp / need);
-  $('top').innerHTML = `<div class="bar">
-    <span class="name">${s.name}</span><span class="tag">${s.path}</span>
-    <span class="kv">境界 <b>${l.n}</b></span>
-    <span class="kv">战力 <b>${fmt(a.power)}</b></span>
-    <span class="kv">灵石 <b>${fmt(s.stone)}</b></span>
-    <span class="kv">道龄 <b>${G.daoYears()}</b> 年</span>
-    <span class="kv">开服第 <b>${G.serverDay()}</b> 天</span>
-    ${s.speed > 1 ? `<span class="kv" style="color:var(--bad)">测试加速 ×${s.speed}</span>` : ''}
-    <div class="prog"><div style="width:${p * 100}%"></div></div>
-    <span class="kv">修为 <b>${fmt(s.exp)}</b> / ${fmt(need)}　每周天 +${(G.perTick()).toFixed(1)}　下个周天 ${CFG.TICK - s.tickAcc} 秒</span>
-  </div>`;
+  const s = S(), l = G.layer();
+  $('top').innerHTML = `<div class="in"><div class="hud">
+    <div class="ava">${Art.avatar(s.path)}</div>
+    <div class="who"><div class="nm">${s.name}</div><div class="rl"><span id="hRealm">${l.n}</span> · ${s.path} · 道龄 <span id="hDao">${G.daoYears()}</span> 年</div></div>
+    <div class="chips"><div class="chip">${Art.power()}<span id="hPow"></span></div><div class="chip">${Art.stone()}<span id="hStone"></span></div></div>
+  </div>
+  <div class="xpbar"><i id="hXp"></i></div><div class="xptx"><span id="hXpT"></span><span id="hDay"></span></div></div>`;
+  liveTop();
+}
+function liveTop() {
+  const s = S(), l = G.layer(), p = Math.min(1, s.exp / l.need);
+  $('hRealm').textContent = l.n; $('hDao').textContent = G.daoYears();
+  $('hPow').textContent = fmt(G.attrs().power); $('hStone').textContent = fmt(s.stone);
+  $('hXp').style.width = (p * 100) + '%';
+  $('hXpT').textContent = `修为 ${fmt(s.exp)} / ${fmt(l.need)}`;
+  $('hDay').textContent = `开服第 ${G.serverDay()} 天${s.speed > 1 ? ` · 加速×${s.speed}` : ''}`;
 }
 function renderTabs() {
-  $('tabs').innerHTML = UI.TABS.map(t => `<button data-act="tab" data-v="${t}" class="${t === UI.tab ? 'on' : ''}">${t}</button>`).join('');
-}
-function renderLog() {
-  $('log').innerHTML = S().log.slice(0, 60).map(e => `<div class="${e.cls}">${e.msg}</div>`).join('');
+  $('tabs').innerHTML = UI.TABS.map(t => `<button data-act="tab" data-v="${t}" class="${t === UI.tab ? 'on' : ''}">${Art.nav(t)}<span>${t}</span></button>`).join('');
 }
 
-// ---------- 洞府 ----------
+// ---------- 洞府（整屏场景） ----------
 function pDongfu() {
-  const s = S(), l = G.layer(), a = G.attrs(), c = G.canBreak();
-  let html = `<div class="scene"><img src="assets/dongfu-scene.png" alt="洞府"><div class="over">
-    <div class="big">${l.n}</div><div>打坐中　灵气吸收率 ${pct(l.ab)}　洞府灵气 ${l.lq}/周天</div></div></div>`;
-  // 突破
-  if (G.isRealmEnd(s.layer)) {
-    const to = c.to || (L[s.layer + 1] || {}).r;
-    let body = '';
-    if (!c.ok) body = `<div class="muted">${c.why}</div>`;
-    else {
-      const have = s.pj[to] || [0, 0, 0, 0, 0];
-      const sel = UI.pjSel;
-      const pjRow = PILL_PJ[to] ? `<div class="muted" style="margin:6px 0">选择破境丹（最多 ${PJ_MAX} 颗，点击添加）</div><div class="grid">${[0,1,2,3,4].map(q => {
-        const used = sel.filter(x => x === q).length;
-        return `<div class="slot" data-act="pjAdd" data-v="${q}">${icon('破境丹', to, q)}<span class="cnt">${have[q] - used}</span><div class="nm q${q}">${Q_NAMES[q]}品 +${pct(PJ_RATE[q])}</div></div>`;
-      }).join('')}</div><div class="row" style="margin-top:6px">已选：${sel.map(q => `<span class="q${q}">${Q_NAMES[q]}品</span>`).join('、') || '无'} <button class="btn sm ghost" data-act="pjClear">清空</button></div>` : '';
-      body = `${pjRow}<div class="row" style="margin-top:10px"><b>成功率 ${pct(G.breakRate(sel))}</b><button class="btn" data-act="break">冲击${to}</button></div>`;
-    }
-    html += `<div class="card" style="margin-top:12px"><h3>突破${to ? '：' + to : ''}</h3>${body}</div>`;
-  }
-  // 修为丹
-  const realms = REALMS.slice(1, ri(G.realm()) + 1);
-  const left = G.pillLeft();
-  html += `<div class="card" style="margin-top:12px"><h3>修为丹 <span class="muted">今天还能服 ${left} 颗</span></h3>`;
-  const any = realms.some(r => s.pills[r].some(n => n > 0));
-  html += any ? `<div class="grid">${realms.flatMap(r => [0,1,2,3,4].filter(q => s.pills[r][q] > 0).map(q =>
-    `<div class="slot" data-act="eat" data-r="${r}" data-q="${q}" title="服用：修为 +${fmt(pillValue(r, q))}">${icon('修为丹', r, q)}<span class="cnt">${s.pills[r][q]}</span><div class="nm q${q}">${Q_NAMES[q]}品${PILL_XW[r]}</div></div>`)).join('')}</div>`
-    : `<div class="muted">还没有修为丹。去刷怪拿妖丹，再到炼丹炉炼制。</div>`;
-  html += `</div>`;
-  // 属性
-  html += `<div class="card"><h3>属性</h3><table class="t">
-    <tr><td>气血</td><td>${fmt(a.hp)}</td><td>真元</td><td>${fmt(a.mp)}</td></tr>
-    <tr><td>物攻</td><td>${fmt(a.pa)}</td><td>法攻</td><td>${fmt(a.ma)}</td></tr>
-    <tr><td>物防</td><td>${fmt(a.pd)}</td><td>法防</td><td>${fmt(a.md)}</td></tr>
-    <tr><td>会心</td><td>${pct(a.cr)}</td><td>会心倍率</td><td>${pct(a.cdm)}</td></tr>
-    <tr><td>法宝增伤</td><td>${pct(a.fz)}</td><td>法宝减伤</td><td>${pct(a.fj)}</td></tr>
-    <tr><td>怪物伤害加成</td><td>0%</td><td>神通增伤 / 减伤</td><td>0% / 0%</td></tr></table>
-    <div class="muted" style="margin-top:6px">怪物伤害加成以后由古宝、功法提供；神通暂未开放。</div></div>`;
-  return html;
+  const l = G.layer();
+  const motes = Array.from({ length: 14 }, (_, i) => {
+    const x = 50 + (Math.random() - .5) * 80, y = 45 + Math.random() * 40;
+    return `<i class="mote" style="left:${x}%;top:${y}%;--dx:${(50 - x) * 2}px;--dy:${-60 - Math.random() * 80}px;animation-delay:${(i * .37).toFixed(2)}s"></i>`;
+  }).join('');
+  return `<div class="scene" id="scene">
+    <div class="realmTitle"><span id="dRealm">${l.r === '凡人' ? '凡人' : l.r}</span><small id="dLayer">${l.n}</small></div>
+    <div class="aura" id="aura">${Art.aura(0)}</div>${motes}
+    <div class="feed" id="feed"></div>
+    <div class="side">
+      <button class="seal" data-act="sheet" data-v="pill">${Art.seal('丹', ['#4f8a5f', '#1d3b26'])}服丹<i class="dot" id="dotPill" hidden></i></button>
+      <button class="seal" data-act="sheet" data-v="attr">${Art.seal('身', ['#6a7fb0', '#22304f'])}属性</button>
+      <button class="seal" data-act="sheet" data-v="log">${Art.seal('录', ['#8a6a3a', '#3a2812'])}记录</button>
+    </div>
+    <button class="btn gold big breakBtn" id="breakBtn" data-act="sheet" data-v="break" hidden>突 破</button>
+    <div class="tickRing" id="tick"></div>
+    <div class="statsBar"><div>每周天<b id="sPer"></b></div><div>吸收率<b id="sAb"></b></div><div>洞府灵气<b id="sLq"></b></div></div>
+  </div>`;
+}
+function liveDongfu() {
+  const s = S(), l = G.layer(), p = Math.min(1, s.exp / l.need);
+  const ring = document.getElementById('xpRing');
+  if (ring) ring.style.strokeDashoffset = 2 * Math.PI * 88 * (1 - p);
+  $('dRealm').textContent = l.r; $('dLayer').textContent = l.n;
+  $('sPer').textContent = '+' + fmt(G.perTick()); $('sAb').textContent = pct(l.ab); $('sLq').textContent = l.lq;
+  const full = G.isRealmEnd(s.layer) && s.exp >= l.need;
+  $('tick').innerHTML = full ? '修为已满，可以突破' : `打坐中 · 下个周天 <b>${CFG.TICK - s.tickAcc}</b> 秒`;
+  $('breakBtn').hidden = !full || s.layer === L.length - 1;
+  $('dotPill').hidden = !(G.pillLeft() > 0 && REALMS.slice(1, ri(G.realm()) + 1).some(r => s.pills[r].some(n => n > 0)));
+  $('feed').innerHTML = s.log.slice(0, 5).map(e => `<div class="${e.cls}">${e.msg}</div>`).join('');
+}
+// 把光环放到场景图里的蒲团上（图 1672×941，蒲团约在 63.4% / 47.7%）
+function placeAura() {
+  const sc = $('scene'), au = $('aura'); if (!sc || !au) return;
+  const vw = sc.clientWidth, vh = sc.clientHeight, k = Math.max(vw / 1672, vh / 941), iw = 1672 * k, ih = 941 * k;
+  const CX = .634, CY = .477;
+  const px = iw > vw ? Math.min(1, Math.max(0, (CX * iw - vw / 2) / (iw - vw))) : .5;
+  sc.style.backgroundPosition = `${px * 100}% center`;
+  const x = CX * iw - (iw - vw) * px, y = CY * ih - (ih - vh) / 2, size = Math.min(320, Math.max(170, .16 * iw));
+  au.style.left = x + 'px'; au.style.top = (y - size * .12) + 'px'; au.style.width = au.style.height = size + 'px';
+  UI.auraY = y - size * .12;
+}
+window.addEventListener('resize', placeAura);
+function floatText(txt) {
+  const sc = $('scene'); if (!sc) return;
+  const f = document.createElement('div'); f.className = 'float'; f.textContent = txt;
+  f.style.left = $('aura').style.left; f.style.top = (UI.auraY - 40) + 'px';
+  sc.appendChild(f); setTimeout(() => f.remove(), 1700);
 }
 
-// ---------- 刷怪 ----------
+// 洞府弹层
+function shPill() {
+  const s = S(), left = G.pillLeft(), realms = REALMS.slice(1, ri(G.realm()) + 1);
+  const cells = realms.flatMap(r => Q5.filter(q => s.pills[r][q] > 0).map(q =>
+    `<div class="slot" data-act="eat" data-r="${r}" data-q="${q}">${icon('修为丹', r, q)}<span class="cnt">${s.pills[r][q]}</span><div class="nm q${q}">${Q_NAMES[q]}品${PILL_XW[r]}</div><div class="muted">+${fmt(pillValue(r, q))}</div></div>`)).join('');
+  return `<h3>服丹</h3><div class="row" style="justify-content:center;margin-bottom:10px">今日还能服用 <b class="big2">${left}</b> / ${CFG.PILL_DAILY} 颗</div>
+    ${cells ? `<div class="grid">${cells}</div><div class="muted" style="margin-top:8px;text-align:center">点一下丹药即服用一颗</div>` : `<div class="emptyTip">还没有修为丹<br><span class="muted">去历练击杀妖兽取得妖丹，再到丹炉炼制</span></div>`}`;
+}
+function shAttr() {
+  const a = G.attrs();
+  const rows = [['气血', fmt(a.hp)], ['真元', fmt(a.mp)], ['物攻', fmt(a.pa)], ['法攻', fmt(a.ma)], ['物防', fmt(a.pd)], ['法防', fmt(a.md)], ['会心', pct(a.cr)], ['会心倍率', pct(a.cdm)],
+    ['怪物伤害加成', '0%'], ['神通增伤', '0%'], ['神通减伤', '0%'], ['法宝增伤', pct(a.fz)], ['法宝减伤', pct(a.fj)]];
+  return `<h3>属性</h3><div class="power"><small>战力</small> ${fmt(a.power)}</div>
+    <div class="attrs">${rows.map(r => `<div><span>${r[0]}</span><b>${r[1]}</b></div>`).join('')}</div>
+    <div class="muted" style="margin-top:8px">怪物伤害加成以后由古宝、功法提供；神通暂未开放。</div>`;
+}
+function shLog() {
+  return `<h3>修行记录</h3><div class="logList">${S().log.slice(0, 80).map(e => `<div class="${e.cls}">${e.msg}</div>`).join('') || '<div class="muted">暂无记录</div>'}</div>`;
+}
+function shBreak() {
+  const s = S(), c = G.canBreak(), to = c.to || (L[s.layer + 1] || {}).r;
+  let body = `<div class="brTo">${G.realm()} <span>→</span> ${to}</div>`;
+  if (!c.ok) return `<h3>突破</h3>${body}<div class="emptyTip">${c.why}</div>`;
+  const sel = UI.pjSel, have = s.pj[to] || [0, 0, 0, 0, 0];
+  if (PILL_PJ[to]) body += `<div class="sub">服用${PILL_PJ[to]}（最多 ${PJ_MAX} 颗）</div><div class="grid">${Q5.map(q => {
+    const used = sel.filter(x => x === q).length;
+    return `<div class="slot ${used ? 'sel' : ''}" data-act="pjAdd" data-v="${q}">${icon('破境丹', to, q)}<span class="cnt">${have[q] - used}</span><div class="nm q${q}">${Q_NAMES[q]}品</div><div class="muted">+${pct(PJ_RATE[q])}</div></div>`;
+  }).join('')}</div><div class="row" style="margin-top:8px;justify-content:center">已选：${sel.map(q => `<span class="q${q}">${Q_NAMES[q]}品</span>`).join('、') || '无'} ${sel.length ? '<button class="btn sm ghost" data-act="pjClear">清空</button>' : ''}</div>`;
+  body += `<div class="rate">成功率 <b>${pct(G.breakRate(sel))}</b></div>
+    <div style="text-align:center"><button class="btn gold big" data-act="break">冲击${to}</button></div>
+    <div class="muted" style="text-align:center;margin-top:6px">失败不扣修为，${BREAK[to].cd / 60} 分钟后可再次突破</div>`;
+  return `<h3>突破</h3>${body}`;
+}
+
+// ---------- 历练（刷怪） ----------
 function pBattle() {
   const s = S(), b = s.battle;
   let html = '';
   if (b) {
-    const map = DATA.maps.find(m => m.id === b.mapId), a = G.attrs();
-    const incLeft = s.incenseUntil - s.vsec;
-    html += `<div class="card"><h3>${map.name} <span class="muted">${map.realm}${map.stage !== '—' ? map.stage : ''}　第 ${b.wave} 波</span></h3>
-      <div class="row">每波：${[1,2,3,4].map(n => `<button class="btn sm ${b.mode === n ? '' : 'ghost'}" data-act="mode" data-v="${n}">${n} 只</button>`).join('')}
-      <span class="muted">引魔香 ${s.incense} 个${incLeft > 0 ? `，剩 ${timeStr(incLeft)}` : ''}（4 只一波需要）</span>
-      <button class="btn sm ghost" data-act="stop">停止刷怪</button></div>
-      <div style="margin-top:10px"><b>${s.name}</b> ${b.deadUntil ? `<span style="color:var(--bad)">被打败，${timeStr(b.deadUntil - s.vsec)}后复活</span>` : ''}
-      <div class="hpbar me"><div style="width:${Math.max(0, b.hp / a.hp * 100)}%"></div></div>
-      <div class="muted">气血 ${fmt(Math.max(0, b.hp))} / ${fmt(a.hp)}${s.vsec < b.shieldUntil && b.shield > 0 ? `　护盾 ${fmt(b.shield)}` : ''}${s.vsec < b.buffUntil ? `　激荡 +${pct(b.buff)}` : ''}</div></div>
-      <div class="row" style="margin-top:6px">${['法宝1','法宝2','法宝3'].map(sl => {
-        const it = s.gear.find(g => g.id === s.equip[sl]); if (!it) return `<span class="muted">${sl}：空</span>`;
-        const cd = (b.cds[sl] || 0) - s.vsec;
-        return `<span>${G.gearDef(it).name} <span class="muted">${cd > 0 ? '冷却 ' + cd + ' 秒' : '就绪'}</span></span>`;
-      }).join('　')}</div>
-      <div style="margin-top:8px">${b.mons.map(m => `<div class="mon ${m.type} ${m.hp <= 0 ? 'dead' : ''}"><b>${m.name}</b> <span class="muted">${m.type}</span>
-        <div class="hpbar"><div style="width:${Math.max(0, m.hp / m.maxhp * 100)}%"></div></div><div class="muted">${fmt(Math.max(0, m.hp))} / ${fmt(m.maxhp)}</div></div>`).join('')}</div>
-      <div class="muted" style="margin-top:6px">每第 10 波可能出精英，每第 50 波必出首领。累计击杀 ${fmt(s.stats.kills)}。</div></div>`;
+    const map = DATA.maps.find(m => m.id === b.mapId);
+    html += `<div class="field">${Art.landscape(map.realm, map.id * 13)}
+      <div class="mapName">${map.name}</div><div class="wave" id="bWave"></div>
+      <div class="foes" id="foes"></div>
+      <div class="me"><div class="row"><b>${s.name}</b><span id="bMeT" class="muted2"></span></div><div class="hp mine"><i id="bMe"></i></div>
+        <div class="tre" id="tre"></div></div>
+      <div class="modes">${[1, 2, 3, 4].map(n => `<button class="btn sm ${b.mode === n ? 'gold' : 'ghost2'}" data-act="mode" data-v="${n}">${n} 只${n === 4 ? '·香' : ''}</button>`).join('')}
+        <button class="btn sm ghost2" data-act="stop">撤退</button></div>
+      <div class="wave" id="bInc" style="margin-top:6px"></div>
+    </div>`;
   }
-  html += `<div class="card"><h3>选择地图</h3><table class="t"><tr><th>地图</th><th>等级</th><th>首领</th><th></th></tr>${G.mapsOpen().map(m =>
-    `<tr><td>${m.name}</td><td>${m.realm}${m.stage !== '—' ? m.stage : ''}</td><td>${m.mons.find(x => x.type === '首领').name}</td><td><button class="btn sm" data-act="fight" data-v="${m.id}">${b && b.mapId === m.id ? '重进' : '进入'}</button></td></tr>`).join('')}</table>
-    <div class="muted" style="margin-top:6px">刷怪会一直进行到你停止，离线时也会继续（最多 28 小时）。</div></div>`;
+  html += `<div class="card maps"><h3>${b ? '换个地方' : '选择历练之地'}</h3>${G.mapsOpen().slice().reverse().map(m => {
+    const boss = m.mons.find(x => x.type === '首领');
+    return `<div class="m"><div class="mi">${Art.mapThumb(m)}</div><div class="tx"><b>${m.name}</b><div class="muted">${m.realm}${m.stage !== '—' ? m.stage : ''} · 首领 ${boss.name}</div></div>
+      <button class="btn sm ${b && b.mapId === m.id ? 'ghost' : ''}" data-act="fight" data-v="${m.id}">${b && b.mapId === m.id ? '重进' : '前往'}</button></div>`;
+  }).join('')}
+  <div class="muted" style="margin-top:8px">历练会一直进行到你撤退，离线时也会继续（最多 28 小时）。每第 10 波可能出精英，每第 50 波必出首领。</div></div>`;
+  UI.prev.wave = null;
   return html;
 }
-
-// ---------- 炼丹 / 锻造 ----------
-function furnaceCard(which) {
-  const s = S(), lv = s.furnace[which], p = FURNACE_P[lv - 1];
-  const nm = which === 'alch' ? '炼丹炉' : '锻造炉';
-  return `<div class="card"><h3>${nm} ${lv} 级</h3>
-    <div class="row">${p.map((v, q) => `<span class="q${q}">${Q_NAMES[q]} ${v}%</span>`).join('　')}</div>
-    <div class="row" style="margin-top:8px">保底值 <b>${s.pity[which]}</b> / ${PITY_MAX}
-      <span class="muted">（蓝品材料 +1、紫品 +5、金品 +20，满 100 下次必出紫 80% / 金 20%）</span></div>
-    <div class="row" style="margin-top:8px">${lv < 10 ? `<button class="btn sm" data-act="upf" data-v="${which}" ${s.stone < FURNACE_COST[lv] ? 'disabled' : ''}>升到 ${lv + 1} 级（${fmt(FURNACE_COST[lv])} 灵石）</button>` : '<span class="muted">已满级</span>'}
-      <span class="muted">失败率：白品材料 10%、绿品 7%、蓝品 5%，紫金不会失败；失败会损耗材料。</span></div></div>`;
+function liveBattle() {
+  const s = S(), b = s.battle; if (!b || !$('foes')) return;
+  const map = DATA.maps.find(m => m.id === b.mapId), a = G.attrs();
+  if (UI.prev.wave !== b.wave || UI.prev.mapId !== b.mapId) {
+    UI.prev.wave = b.wave; UI.prev.mapId = b.mapId; UI.prev.hps = b.mons.map(m => m.hp);
+    $('foes').innerHTML = b.mons.map((m, i) => `<div class="foe ${m.type}" id="foe${i}">${Art.monster(m, map.realm)}<div class="fn">${m.type !== '普通' ? `<span class="tag ${m.type}">${m.type}</span>` : ''}${m.name}</div><div class="hp"><i></i></div></div>`).join('');
+  }
+  b.mons.forEach((m, i) => {
+    const el = $('foe' + i); if (!el) return;
+    el.querySelector('.hp i').style.width = Math.max(0, m.hp / m.maxhp * 100) + '%';
+    el.classList.toggle('dead', m.hp <= 0);
+    const d = UI.prev.hps[i] - Math.max(0, m.hp);
+    if (d > 0.5) {
+      const f = document.createElement('div'); f.className = 'dmg' + (d > m.maxhp * .25 ? ' crit' : ''); f.textContent = '-' + fmt(d);
+      el.appendChild(f); setTimeout(() => f.remove(), 1000);
+      el.classList.remove('hit'); void el.offsetWidth; el.classList.add('hit');
+    }
+    UI.prev.hps[i] = Math.max(0, m.hp);
+  });
+  $('bWave').textContent = `第 ${b.wave} 波 · 累计击杀 ${fmt(s.stats.kills)}`;
+  $('bMe').style.width = Math.max(0, b.hp / a.hp * 100) + '%';
+  $('bMeT').innerHTML = b.deadUntil ? `<span style="color:#ff9c8a">重伤调息，${timeStr(b.deadUntil - s.vsec)}后再战</span>`
+    : `气血 ${fmt(Math.max(0, b.hp))} / ${fmt(a.hp)}${s.vsec < b.shieldUntil && b.shield > 0 ? ` · 护盾 ${fmt(b.shield)}` : ''}${s.vsec < b.buffUntil ? ` · 激荡 +${pct(b.buff)}` : ''}`;
+  $('tre').innerHTML = ['法宝1', '法宝2', '法宝3'].map(sl => {
+    const it = s.gear.find(g => g.id === s.equip[sl]);
+    if (!it) return `<div class="t"><div class="empty sm"></div></div>`;
+    const t = G.treasure(it), cd = Math.max(0, (b.cds[sl] || 0) - s.vsec);
+    return `<div class="t">${icon(it.type, it.realm, it.q)}${cd > 0 ? `<div class="cd" style="--p:${cd / t.cool * 100}%">${cd}</div>` : ''}</div>`;
+  }).join('');
+  const inc = s.incenseUntil - s.vsec;
+  $('bInc').textContent = `引魔香 ${s.incense} 支${inc > 0 ? ` · 燃烧中，剩 ${timeStr(inc)}` : ' · 每波 4 只需要点燃一支（30 分钟）'}`;
 }
+
+// ---------- 丹炉 ----------
 function matRealms() { return REALMS.slice(1, Math.max(2, ri(G.realm()) + 1)).filter(r => r !== '返虚'); }
-function pAlch() {
-  const s = S();
-  let html = furnaceCard('alch');
-  for (const r of matRealms()) {
-    const have = s.yaodan[r];
-    html += `<div class="card"><h3>${r}妖丹</h3><div class="grid">${[0,1,2,3,4].map(q => `<div class="slot">${icon('妖丹', r, q)}<span class="cnt">${have[q]}</span><div class="nm q${q}">${Q_NAMES[q]}品</div></div>`).join('')}</div>`;
-    const kinds = [['修为', PILL_XW[r]], ['破境', PILL_PJ[REALMS[ri(r) + 1]]]].filter(k => k[1]);
-    for (const [kind, nm] of kinds) {
-      const key = G.recipeKey('pill', r, kind), price = G.recipePrice('pill', r, kind);
-      html += `<div class="row" style="margin-top:8px">${icon(kind === '修为' ? '修为丹' : '破境丹', kind === '修为' ? r : REALMS[ri(r) + 1], 2)} <b>${nm}</b>`;
-      if (!s.unlocked[key]) html += `<button class="btn sm" data-act="buy" data-k="pill" data-r="${r}" data-t="${kind}" ${s.stone < price ? 'disabled' : ''}>买丹方（${fmt(price)} 灵石）</button>`;
-      else html += [0,1,2,3,4].map(q => `<button class="btn sm ${have[q] >= CFG.MAT_PER_CRAFT ? '' : 'ghost'}" data-act="alch" data-r="${r}" data-t="${kind}" data-q="${q}" ${have[q] < CFG.MAT_PER_CRAFT ? 'disabled' : ''}>用${Q_NAMES[q]}品×30</button>`).join('');
-      html += `</div>`;
-    }
-    html += `</div>`;
-  }
-  return html;
+function forgeTypes() { const p = PATH_TYPES[S().path]; return [...p.武器, ...p.防具, ...p.饰品, ...p.法宝]; }
+function furnaceCard(which) {
+  const s = S(), lv = s.furnace[which], p = FURNACE_P[lv - 1], QC = ['#9aa0a6', '#4caf50', '#3f7fe0', '#a866f0', '#eab04a'];
+  return `<div class="card"><h3>${which === 'alch' ? '炼丹炉' : '锻造炉'}</h3>
+    <div class="furnace">${Art.furnace(which, lv)}<div style="flex:1;min-width:0">
+      <div class="lv">${lv} 级</div>
+      <div class="probs">${p.map((v, q) => v ? `<i style="width:${v}%;background:${QC[q]}"></i>` : '').join('')}</div>
+      <div class="plabels">${p.map((v, q) => `<span class="q${q}">${Q_NAMES[q]}${v}%</span>`).join('')}</div>
+      <div class="muted" style="margin-top:6px">保底 ${s.pity[which]} / ${PITY_MAX}</div><div class="pity"><i style="width:${Math.min(100, s.pity[which])}%"></i></div>
+    </div></div>
+    <div class="row" style="margin-top:10px;justify-content:space-between">${lv < 10 ? `<button class="btn sm gold" data-act="upf" data-v="${which}" ${s.stone < FURNACE_COST[lv] ? 'disabled' : ''}>升到 ${lv + 1} 级</button>${stoneTx(FURNACE_COST[lv])}` : '<span class="muted">已满级</span>'}</div></div>`;
 }
-function forgeTypes() {
-  const p = PATH_TYPES[S().path];
-  return [...p.武器, ...p.防具, ...p.饰品, ...p.法宝];
-}
-function pForge() {
-  const s = S();
-  let html = furnaceCard('forge');
+// 丹炉里能做的东西：{ kind, realm, type, name, iconT, iconR }
+function craftables(forge) {
+  const s = S(), out = [];
   for (const r of matRealms()) {
-    const have = s.shoucai[r];
-    html += `<div class="card"><h3>${r}兽材</h3><div class="grid">${[0,1,2,3,4].map(q => `<div class="slot">${icon('兽材', r, q)}<span class="cnt">${have[q]}</span><div class="nm q${q}">${Q_NAMES[q]}品</div></div>`).join('')}</div>
-      <table class="t" style="margin-top:8px">`;
-    for (const t of forgeTypes()) {
+    if (!forge) {
+      [['修为', PILL_XW[r], '修为丹', r], ['破境', PILL_PJ[REALMS[ri(r) + 1]], '破境丹', REALMS[ri(r) + 1]]].forEach(([t, nm, it, ir]) => {
+        if (nm && s.unlocked[G.recipeKey('pill', r, t)]) out.push({ kind: 'pill', realm: r, type: t, name: nm, iconT: it, iconR: ir });
+      });
+    } else for (const t of forgeTypes()) {
       const def = DATA.gear.find(g => g.realm === r && g.type === t && (g.path === s.path || g.path === '通用'));
-      if (!def) continue;
-      const key = G.recipeKey('gear', r, t), price = G.recipePrice('gear', r, t);
-      html += `<tr><td style="width:70px">${icon(t, r, 2)}</td><td><b>${def.name}</b><div class="muted">${t}</div></td><td>`;
-      if (!s.unlocked[key]) html += `<button class="btn sm" data-act="buy" data-k="gear" data-r="${r}" data-t="${t}" ${s.stone < price ? 'disabled' : ''}>买图纸（${fmt(price)} 灵石）</button>`;
-      else html += [0,1,2,3,4].map(q => `<button class="btn sm ${have[q] >= CFG.MAT_PER_CRAFT ? '' : 'ghost'}" data-act="forge" data-r="${r}" data-t="${t}" data-q="${q}" ${have[q] < CFG.MAT_PER_CRAFT ? 'disabled' : ''}>${Q_NAMES[q]}×30</button>`).join(' ');
-      html += `</td></tr>`;
+      if (def && s.unlocked[G.recipeKey('gear', r, t)]) out.push({ kind: 'gear', realm: r, type: t, name: def.name, iconT: t, iconR: r });
     }
-    html += `</table></div>`;
   }
+  return out;
+}
+function pFurnace() {
+  const s = S(), forge = UI.forge, list = craftables(forge);
+  let html = `<div class="seg"><button class="${forge ? '' : 'on'}" data-act="seg" data-v="0">炼丹</button><button class="${forge ? 'on' : ''}" data-act="seg" data-v="1">锻造</button></div>`;
+  html += furnaceCard(forge ? 'forge' : 'alch');
+  html += `<div class="card"><h3>${forge ? '可锻造' : '可炼制'}</h3>`;
+  if (!list.length) html += `<div class="emptyTip">还没有${forge ? '图纸' : '丹方'}<br><button class="btn sm" data-act="tab" data-v="坊市" style="margin-top:8px">去坊市购买</button></div>`;
+  else html += `<div class="grid">${list.map((c, i) => {
+    const mats = (forge ? s.shoucai : s.yaodan)[c.realm], n = mats.reduce((a, v) => a + Math.floor(v / CFG.MAT_PER_CRAFT), 0);
+    return `<div class="slot" data-act="craftOpen" data-v="${i}">${icon(c.iconT, c.iconR, 2)}${n ? `<span class="ok">可做 ${n}</span>` : ''}<div class="nm">${c.name}</div><div class="muted">${c.realm}</div></div>`;
+  }).join('')}</div><div class="muted" style="margin-top:8px;text-align:center">点击${forge ? '装备' : '丹药'}查看所需材料</div>`;
+  html += `</div>`;
   return html;
+}
+function shCraft() {
+  const s = S(), c = UI.sheet.c, forge = c.kind === 'gear', mats = (forge ? s.shoucai : s.yaodan)[c.realm], N = CFG.MAT_PER_CRAFT;
+  const matName = forge ? '兽材' : '妖丹';
+  if (UI.sheet.q == null) { UI.sheet.q = Q5.slice().reverse().find(q => mats[q] >= N); if (UI.sheet.q == null) UI.sheet.q = 0; }
+  const q = UI.sheet.q, ok = mats[q] >= N;
+  let desc;
+  if (!forge) desc = c.type === '修为' ? `服用后增加修为（白品 +${fmt(pillValue(c.realm, 0))}，每高一品翻倍）` : `突破到${c.iconR}时服用，提高成功率`;
+  else { const it = { realm: c.realm, type: c.type, q: 2 }; desc = `${c.type} · 蓝品：${statLine(it)}`; }
+  const res = UI.sheet.res;
+  return `<h3>${c.name}</h3>
+    <div class="dHead">${icon(c.iconT, c.iconR, res && !res.fail ? res.q : 2)}<div><b>${c.name}</b><div class="muted">${desc}</div></div></div>
+    <div class="sub">所需材料：同品质${c.realm}${matName} ×${N}</div>
+    <div class="grid g5">${Q5.map(x => `<div class="slot ${x === q ? 'sel' : ''}" data-act="craftQ" data-v="${x}">${icon(matName, c.realm, x)}<div class="nm q${x}">${Q_NAMES[x]}品</div><div class="${mats[x] >= N ? 'have' : 'lack'}">${mats[x]}/${N}</div></div>`).join('')}</div>
+    <div class="muted" style="text-align:center;margin:8px 0">${CRAFT_FAIL[q] ? `${Q_NAMES[q]}品材料失败率 ${pct(CRAFT_FAIL[q])}，失败会损耗材料` : `${Q_NAMES[q]}品材料不会失败`}</div>
+    ${res ? `<div class="result ${res.fail ? 'bad' : 'q' + res.q}">${res.msg}</div>` : ''}
+    <div style="text-align:center"><button class="btn gold big" data-act="craftGo" ${ok ? '' : 'disabled'}>${forge ? '锻 造' : '炼 制'}</button></div>`;
 }
 
-// ---------- 背包 ----------
+// ---------- 行囊 ----------
+const ATTR_N = { hp: '气血', mp: '真元', pa: '物攻', ma: '法攻', pd: '物防', md: '法防', cr: '会心', cdm: '会心倍率', fz: '法宝增伤', fj: '法宝减伤' };
 function statLine(it) {
-  const st = G.itemStats(it), N = { hp: '气血', mp: '真元', pa: '物攻', ma: '法攻', pd: '物防', md: '法防', cr: '会心', cdm: '会心倍率', fz: '法宝增伤', fj: '法宝减伤' };
-  const parts = Object.entries(st).map(([k, v]) => `${N[k]} +${['cr', 'cdm', 'fz', 'fj'].includes(k) ? pct(v) : fmt(v)}`);
+  const st = G.itemStats(it);
+  const parts = Object.entries(st).map(([k, v]) => `${ATTR_N[k]} +${['cr', 'cdm', 'fz', 'fj'].includes(k) ? pct(v) : fmt(v)}`);
   const d = G.gearDef(it);
-  if (d.cool) { const t = G.treasure(it); parts.push(`冷却 ${t.cool} 秒`); }
+  if (d && d.cool) parts.push(`冷却 ${G.treasure(it).cool} 秒`);
   return parts.join('，');
 }
 function pBag() {
   const s = S();
-  let html = `<div class="card"><h3>已装备</h3><div class="grid">${SLOTS.map(sl => {
+  let html = `<div class="card"><h3>穿戴</h3><div class="grid g3">${SLOTS.map(sl => {
     const it = s.gear.find(g => g.id === s.equip[sl]);
-    return it ? `<div class="slot" data-act="uneq" data-v="${sl}" title="${statLine(it)}">${icon(it.type, it.realm, it.q)}<div class="nm q${it.q}">${G.gearDef(it).name}</div><div class="muted">${sl}</div></div>`
-      : `<div class="slot"><svg viewBox="0 0 64 64" class="icon"><rect x="2" y="2" width="60" height="60" rx="10" fill="#efe8d8" stroke="#d8ccb2" stroke-dasharray="4 3"/></svg><div class="muted">${sl}</div></div>`;
-  }).join('')}</div><div class="muted" style="margin-top:6px">点已装备的物品可以卸下。</div></div>`;
+    return it ? `<div class="slot" data-act="itemOpen" data-v="${it.id}">${icon(it.type, it.realm, it.q)}<div class="nm q${it.q}">${G.gearDef(it).name}</div><div class="muted">${sl}</div></div>`
+      : `<div class="slot"><div class="empty"></div><div class="muted">${sl}</div></div>`;
+  }).join('')}</div></div>`;
   const list = s.gear.filter(g => !Object.values(s.equip).includes(g.id)).sort((a, b) => ri(b.realm) - ri(a.realm) || b.q - a.q);
-  html += `<div class="card"><h3>装备和法宝（${list.length}）</h3>${list.length ? `<table class="t">${list.map(it => `<tr><td style="width:70px">${icon(it.type, it.realm, it.q)}</td>
-    <td><b class="q${it.q}">${Q_NAMES[it.q]}品${G.gearDef(it).name}</b><div class="muted">${it.realm} · ${it.type}</div><div class="muted">${statLine(it)}</div></td>
-    <td><button class="btn sm" data-act="eq" data-v="${it.id}">装备</button> <button class="btn sm ghost" data-act="drop" data-v="${it.id}">丢弃</button></td></tr>`).join('')}</table>` : '<div class="muted">还没有装备。去锻造炉锻造。</div>'}</div>`;
-  // 材料与丹药总览
+  html += `<div class="card"><h3>装备法宝</h3>${list.length ? `<div class="grid">${list.map(it => `<div class="slot" data-act="itemOpen" data-v="${it.id}">${icon(it.type, it.realm, it.q)}<div class="nm q${it.q}">${G.gearDef(it).name}</div></div>`).join('')}</div>`
+    : '<div class="emptyTip">还没有装备<br><span class="muted">历练取得兽材，到丹炉锻造</span></div>'}</div>`;
   const cell = (t, r, q, n, nm) => `<div class="slot">${icon(t, r, q)}<span class="cnt">${n}</span><div class="nm q${q}">${nm}</div></div>`;
-  let mats = '';
-  mats += cell('灵石', '练气', 2, fmt(s.stone), '灵石');
-  mats += cell('引魔香', '练气', 3, s.incense, '引魔香');
-  for (const r of REALMS.slice(1)) for (let q = 0; q < 5; q++) {
-    if (s.yaodan[r][q]) mats += cell('妖丹', r, q, s.yaodan[r][q], `${Q_NAMES[q]}品${r}妖丹`);
-    if (s.shoucai[r][q]) mats += cell('兽材', r, q, s.shoucai[r][q], `${Q_NAMES[q]}品${r}兽材`);
-    if (s.pills[r][q]) mats += cell('修为丹', r, q, s.pills[r][q], `${Q_NAMES[q]}品${PILL_XW[r]}`);
-    if (s.pj[r][q]) mats += cell('破境丹', r, q, s.pj[r][q], `${Q_NAMES[q]}品${PILL_PJ[r]}`);
+  let mats = cell('灵石', '练气', 2, fmt(s.stone), '灵石') + cell('引魔香', '练气', 3, s.incense, '引魔香');
+  for (const r of REALMS.slice(1)) for (let q = 4; q >= 0; q--) {
+    if (s.pills[r][q]) mats += cell('修为丹', r, q, s.pills[r][q], `${PILL_XW[r]}`);
+    if (s.pj[r][q]) mats += cell('破境丹', r, q, s.pj[r][q], `${PILL_PJ[r]}`);
+    if (s.yaodan[r][q]) mats += cell('妖丹', r, q, s.yaodan[r][q], `${r}妖丹`);
+    if (s.shoucai[r][q]) mats += cell('兽材', r, q, s.shoucai[r][q], `${r}兽材`);
   }
   html += `<div class="card"><h3>物品</h3><div class="grid">${mats}</div></div>`;
   return html;
 }
+function shItem() {
+  const s = S(), it = s.gear.find(g => g.id === UI.sheet.id); if (!it) { UI.sheet = null; return ''; }
+  const def = G.gearDef(it), on = Object.entries(s.equip).find(([, v]) => v === it.id);
+  const st = G.itemStats(it);
+  return `<h3>${def.name}</h3><div class="dHead">${icon(it.type, it.realm, it.q)}<div><b class="q${it.q}">${Q_NAMES[it.q]}品 ${def.name}</b><div class="muted">${it.realm} · ${it.type}${on ? ' · 穿戴中' : ''}</div></div></div>
+    <div class="attrs">${Object.entries(st).map(([k, v]) => `<div><span>${ATTR_N[k]}</span><b>+${['cr', 'cdm', 'fz', 'fj'].includes(k) ? pct(v) : fmt(v)}</b></div>`).join('')}
+    ${def.cool ? `<div><span>冷却</span><b>${G.treasure(it).cool} 秒</b></div>` : ''}</div>
+    ${def.eff ? `<div class="note" style="margin-top:8px">${def.eff}</div>` : ''}
+    <div class="row" style="justify-content:center;margin-top:12px">${on ? `<button class="btn" data-act="uneq" data-v="${on[0]}">卸下</button>` : `<button class="btn" data-act="eq" data-v="${it.id}">穿戴</button><button class="btn ghost" data-act="drop" data-v="${it.id}">丢弃</button>`}</div>`;
+}
 
 // ---------- 坊市 ----------
 function pShop() {
-  const s = S();
-  const rows = DATA.recipes.filter(r => ri(r.realm) <= Math.max(1, ri(G.realm())) && (r.cat === '丹方' || r.cat.includes(s.path) || /物防甲|法防甲/.test(r.name)));
-  return `<div class="card"><h3>丹方与图纸</h3><div class="muted">买一次就能炼这一种丹 / 锻造这一件的全部品质。返虚起的丹方和图纸不能用灵石买。</div>
-    <table class="t" style="margin-top:8px">${rows.map(r => {
-      let kind, type;
-      if (r.cat === '丹方') { kind = 'pill'; const list = DATA.recipes.filter(x => x.cat === '丹方' && x.realm === r.realm); type = list[0] === r ? '修为' : '破境'; }
-      else { kind = 'gear'; type = (r.name.match(/（(.+)）/) || [])[1]; if (/玉佩$/.test(type)) type = '玉佩'; }
-      const got = s.unlocked[G.recipeKey(kind, r.realm, type)];
-      return `<tr><td>${r.realm}</td><td>${r.name}</td><td>${fmt(r.price)} 灵石</td><td>${got ? '<span class="muted">已拥有</span>' : `<button class="btn sm" data-act="buy" data-k="${kind}" data-r="${r.realm}" data-t="${type}" ${s.stone < r.price ? 'disabled' : ''}>购买</button>`}</td></tr>`;
-    }).join('')}</table></div>`;
+  const s = S(), realms = REALMS.slice(1, Math.max(2, ri(G.realm()) + 1)).filter(r => r !== '返虚');
+  let html = `<div class="note" style="margin-top:14px">丹方、图纸买一次，就能炼这种丹、锻造这件装备的全部品质。返虚起不能用灵石购买。</div>`;
+  for (const r of realms.slice().reverse()) {
+    const rows = [];
+    [['修为', PILL_XW[r], '修为丹', r], ['破境', PILL_PJ[REALMS[ri(r) + 1]], '破境丹', REALMS[ri(r) + 1]]].forEach(([t, nm, it, ir]) => { if (nm) rows.push({ kind: 'pill', type: t, name: nm + '丹方', ic: icon(it, ir, 2) }); });
+    for (const t of forgeTypes()) {
+      const def = DATA.gear.find(g => g.realm === r && g.type === t && (g.path === s.path || g.path === '通用'));
+      if (def) rows.push({ kind: 'gear', type: t, name: def.name + '图纸', ic: icon(t, r, 2) });
+    }
+    html += `<div class="card"><h3>${r}</h3>${rows.map(x => {
+      const got = s.unlocked[G.recipeKey(x.kind, r, x.type)], price = G.recipePrice(x.kind, r, x.type);
+      return `<div class="item">${x.ic}<div class="tx"><b>${x.name}</b><div class="muted">${x.kind === 'pill' ? '丹方' : '图纸 · ' + x.type}</div></div>
+        <div class="ops">${got ? '<span class="got">已拥有</span>' : `${stoneTx(price)}<button class="btn sm" data-act="buy" data-k="${x.kind}" data-r="${r}" data-t="${x.type}" ${s.stone < price ? 'disabled' : ''}>购买</button>`}</div></div>`;
+    }).join('')}</div>`;
+  }
+  return html;
 }
 
 // ---------- 存档 ----------
 function pSave() {
   const s = S();
   return `<div class="card"><h3>存档</h3>
-    <div class="note">存档每 10 秒自动保存在这台设备的浏览器里，同时写入两处（本地存储和数据库），每 5 分钟另存一份备份，共保留 5 份。读档时会自动选最新的完好存档。<br>
+    <div class="note">存档每 10 秒自动保存在这台设备的浏览器里，同时写入两处，每 5 分钟另存一份备份，共保留 5 份。读档时会自动选最新的完好存档。<br>
     换设备、清浏览器数据之前，请先导出存档。正式版会把存档保存在服务器上。</div>
-    <div class="row" style="margin-top:10px">上次保存：${UI.lastSave ? new Date(UI.lastSave).toLocaleTimeString() : '尚未保存'}
-      <button class="btn sm" data-act="saveNow">立即保存</button>
-      <button class="btn sm" data-act="dl">下载存档文件</button>
-      <button class="btn sm" data-act="exp">生成存档码</button></div>
+    <div class="muted" style="margin-top:10px">上次保存：<span id="lastSave">${UI.lastSave ? new Date(UI.lastSave).toLocaleTimeString() : '尚未保存'}</span></div>
+    <div class="row" style="margin-top:8px"><button class="btn sm" data-act="saveNow">立即保存</button><button class="btn sm" data-act="dl">下载存档文件</button><button class="btn sm" data-act="exp">生成存档码</button></div>
     <textarea id="code" placeholder="存档码会显示在这里；也可以把存档码粘贴到这里导入" style="margin-top:10px"></textarea>
     <div class="row" style="margin-top:6px"><button class="btn sm" data-act="imp">用存档码导入</button>
       <label class="btn sm ghost">导入存档文件<input type="file" id="file" accept=".json" style="display:none"></label></div></div>
   <div class="card"><h3>测试工具</h3>
-    <div class="muted">试玩用：加速会让修炼、刷怪、道龄、开服天数一起变快。正式版不会有这个。</div>
-    <div class="row" style="margin-top:8px">${[1, 10, 60, 600].map(v => `<button class="btn sm ${s.speed === v ? '' : 'ghost'}" data-act="speed" data-v="${v}">×${v}</button>`).join('')}</div>
+    <div class="muted">试玩用：加速会让修炼、历练、道龄、开服天数一起变快。正式版不会有这个。</div>
+    <div class="row" style="margin-top:8px">${[1, 10, 60, 600].map(v => `<button class="btn sm ${s.speed === v ? 'gold' : 'ghost'}" data-act="speed" data-v="${v}">×${v}</button>`).join('')}</div>
     <div class="row" style="margin-top:12px"><button class="btn sm ghost" data-act="reset" style="color:var(--bad);border-color:var(--bad)">删除存档重新开始</button>
       <span class="muted">删除前会自动下载一份存档文件。</span></div></div>`;
 }
 
-function render(full) {
+// ---------- 渲染 ----------
+const PAGES = { 洞府: pDongfu, 历练: pBattle, 丹炉: pFurnace, 行囊: pBag, 坊市: pShop, 存档: pSave };
+const SHEETS = { pill: shPill, attr: shAttr, log: shLog, break: shBreak, craft: shCraft, item: shItem };
+function render() {
   if (!S()) return;
   document.body.classList.toggle('ti', S().path === '体修');
-  renderTop(); renderLog();
-  if (full) renderTabs();
-  if (UI.tab === '存档' && !full) return;
-  const P = { 洞府: pDongfu, 刷怪: pBattle, 炼丹: pAlch, 锻造: pForge, 背包: pBag, 坊市: pShop, 存档: pSave };
-  $('panel').innerHTML = P[UI.tab]();
+  document.body.classList.toggle('home', UI.tab === '洞府');
+  renderTop(); renderTabs();
+  $('panel').innerHTML = PAGES[UI.tab]();
   if (UI.tab === '存档') $('file').onchange = onFile;
+  placeAura();
+  renderSheet();
+  live(true);
+}
+function renderSheet() {
+  if (!UI.sheet) { if ($('modal').dataset.sheet) { $('modal').classList.add('hidden'); delete $('modal').dataset.sheet; } return; }
+  const html = SHEETS[UI.sheet.kind]();
+  if (!UI.sheet) return renderSheet();
+  $('modalCard').innerHTML = `<button class="x" data-act="closeModal">×</button>${html}`;
+  $('modal').dataset.sheet = 1; $('modal').classList.add('bottom'); $('modal').classList.remove('hidden');
+}
+function live(first) {
+  const s = S(); if (!s) return;
+  liveTop();
+  if (UI.tab === '洞府' && $('scene')) {
+    if (!first && UI.prev.layer === s.layer && s.exp > UI.prev.exp && s.tickAcc < UI.prev.tick) floatText('+' + fmt(s.exp - UI.prev.exp) + ' 修为');
+    liveDongfu();
+  }
+  if (UI.tab === '历练') liveBattle();
+  if (UI.sheet && (UI.sheet.kind === 'log' || UI.sheet.kind === 'break') && !first) renderSheet();
+  UI.prev.layer = s.layer; UI.prev.exp = s.exp; UI.prev.tick = s.tickAcc;
 }
 
-function save() { if (S() && Save.write(S())) UI.lastSave = Date.now(); }
+function save() { if (S() && Save.write(S())) { UI.lastSave = Date.now(); const e = $('lastSave'); if (e) e.textContent = new Date(UI.lastSave).toLocaleTimeString(); } }
 function onFile(e) {
   const f = e.target.files[0]; if (!f) return;
   f.text().then(t => { const u = Save.importFileText(t); if (!u) return alertBox('存档文件损坏或格式不对'); loadState(u.state, '已从文件导入存档'); });
 }
-function alertBox(msg) { $('modalCard').innerHTML = `<p>${msg}</p><button class="btn" data-act="closeModal">好</button>`; $('modal').classList.remove('hidden'); }
+function alertBox(msg, title) {
+  UI.sheet = null; delete $('modal').dataset.sheet; $('modal').classList.remove('bottom');
+  $('modalCard').innerHTML = `${title ? `<h3>${title}</h3>` : ''}<p style="text-align:center">${msg}</p><div style="text-align:center"><button class="btn" data-act="closeModal">好</button></div>`;
+  $('modal').classList.remove('hidden');
+}
 function loadState(st, msg, keepTime) {
   G.s = Object.assign(newState(st.name, st.path), st);
   if (!keepTime) G.s.lastReal = Date.now(); // 导入的旧存档不补发离线收益
-  save(); if (msg) G.log(msg, 'good'); render(true);
+  save(); if (msg) G.log(msg, 'good'); render();
 }
 
 document.addEventListener('click', e => {
+  if (e.target.id === 'modal' && UI.sheet) { UI.sheet = null; renderSheet(); return; }
   const el = e.target.closest('[data-act]'); if (!el) return;
   const s = S(), d = el.dataset, act = d.act;
   switch (act) {
-    case 'tab': UI.tab = d.v; render(true); return;
-    case 'closeModal': $('modal').classList.add('hidden'); return;
+    case 'tab': UI.tab = d.v; UI.sheet = null; window.scrollTo(0, 0); render(); return;
+    case 'closeModal': UI.sheet = null; delete $('modal').dataset.sheet; $('modal').classList.add('hidden'); return;
     case 'path': {
       const name = ($('nm').value || '').trim() || '无名散修';
       G.s = newState(name, d.v); G.log(`${name}踏上${d.v}之路`, 'gold');
-      $('modal').classList.add('hidden'); save(); render(true); return;
+      $('modal').classList.add('hidden'); save(); render(); return;
     }
   }
   if (!s) return;
+  let full = true;
   switch (act) {
+    case 'sheet': UI.sheet = { kind: d.v }; if (d.v === 'break') UI.pjSel = []; renderSheet(); return;
+    case 'seg': UI.forge = d.v === '1'; break;
+    case 'craftOpen': UI.sheet = { kind: 'craft', c: craftables(UI.forge)[+d.v] }; renderSheet(); return;
+    case 'craftQ': UI.sheet.q = +d.v; UI.sheet.res = null; renderSheet(); return;
+    case 'craftGo': {
+      const c = UI.sheet.c, n0 = s.log.length && s.log[0];
+      if (c.kind === 'pill') G.alchemy(c.realm, c.type, UI.sheet.q); else G.forge(c.realm, c.type, UI.sheet.q);
+      const e0 = s.log[0];
+      if (e0 && e0 !== n0) { const m = e0.msg.match(/([白绿蓝紫金])品/); UI.sheet.res = { msg: e0.msg, fail: e0.cls === 'bad', q: m ? Q_NAMES.indexOf(m[1]) : 2 }; }
+      break;
+    }
+    case 'itemOpen': UI.sheet = { kind: 'item', id: +d.v }; renderSheet(); return;
     case 'pjAdd': { const to = G.canBreak().to; const used = UI.pjSel.filter(x => x === +d.v).length; if (UI.pjSel.length < PJ_MAX && s.pj[to] && s.pj[to][+d.v] > used) UI.pjSel.push(+d.v); break; }
     case 'pjClear': UI.pjSel = []; break;
-    case 'break': G.doBreak(UI.pjSel); UI.pjSel = []; break;
-    case 'eat': G.eatPill(d.r, +d.q); break;
-    case 'fight': G.startBattle(+d.v); break;
+    case 'break': {
+      const ok = G.doBreak(UI.pjSel); UI.pjSel = []; UI.sheet = null; save(); render();
+      alertBox(ok ? `晋升 <b>${G.layer().n}</b>` : s.log[0].msg, ok ? '突破成功' : '突破失败'); return;
+    }
+    case 'eat': G.eatPill(d.r, +d.q); if (UI.tab === '洞府') { full = false; floatText(s.log[0].msg.replace(/.*修为/, '修为')); } break;
+    case 'fight': G.startBattle(+d.v); window.scrollTo(0, 0); break;
     case 'stop': G.stopBattle(); break;
     case 'mode': G.setMode(+d.v); break;
     case 'upf': G.upgradeFurnace(d.v); break;
     case 'buy': G.buyRecipe(d.k, d.r, d.t); break;
-    case 'alch': G.alchemy(d.r, d.t, +d.q); break;
-    case 'forge': G.forge(d.r, d.t, +d.q); break;
-    case 'eq': G.equipItem(+d.v); break;
-    case 'uneq': G.unequip(d.v); break;
-    case 'drop': G.discard(+d.v); break;
-    case 'saveNow': save(); break;
+    case 'eq': G.equipItem(+d.v); UI.sheet = null; break;
+    case 'uneq': G.unequip(d.v); UI.sheet = null; break;
+    case 'drop': G.discard(+d.v); UI.sheet = null; break;
+    case 'saveNow': save(); return;
     case 'dl': Save.download(s); return;
-    case 'exp': { const c = Save.exportCode(s); $('code').value = c; try { navigator.clipboard.writeText(c); G.log('存档码已复制', 'good'); } catch (e) {} renderLog(); return; }
+    case 'exp': { const c = Save.exportCode(s); $('code').value = c; try { navigator.clipboard.writeText(c); } catch (e) {} return; }
     case 'imp': { const u = Save.importCode($('code').value); if (!u) return alertBox('存档码无效或已损坏'); loadState(u.state, '已用存档码导入存档'); return; }
     case 'speed': s.speed = +d.v; s.lastReal = Date.now(); break;
     case 'reset':
-      $('modalCard').innerHTML = `<p>确定删除存档重新开始吗？会先自动下载一份存档文件。</p><div class="row"><button class="btn" data-act="resetYes" style="background:var(--bad);border-color:var(--bad)">删除并重新开始</button><button class="btn ghost" data-act="closeModal">取消</button></div>`;
+      UI.sheet = null; delete $('modal').dataset.sheet; $('modal').classList.remove('bottom');
+      $('modalCard').innerHTML = `<h3>删除存档</h3><p>确定删除存档重新开始吗？会先自动下载一份存档文件。</p><div class="row" style="justify-content:center"><button class="btn" data-act="resetYes" style="background:var(--bad)">删除并重新开始</button><button class="btn ghost" data-act="closeModal">取消</button></div>`;
       $('modal').classList.remove('hidden'); return;
     case 'resetYes':
       Save.download(s); Save.wipe(); G.s = null; setTimeout(() => location.reload(), 800); return;
   }
-  save(); render(true);
+  save();
+  if (full) render(); else { renderSheet(); live(); }
 });
 
 function showNewGame() {
+  $('modal').classList.remove('bottom');
   $('modalCard').innerHTML = `<h3>一念修仙</h3><p>道号：<input type="text" id="nm" maxlength="8" placeholder="无名散修"></p>
     <p class="muted">选择修炼方向（选定后不能更改）</p>
-    <div class="pick"><div class="card fa" data-act="path" data-v="法修" style="color:#3f6fb0"><b>法修</b><div class="muted">扇为兵，符、盘、葫芦为宝</div></div>
-    <div class="card ti" data-act="path" data-v="体修" style="color:#b2412f"><b>体修</b><div class="muted">剑为兵，鼎、链、鼓为宝</div></div></div>`;
+    <div class="pick"><div class="fa" data-act="path" data-v="法修"><div class="pa">${Art.avatar('法修')}</div><b>法修</b><div>扇为兵<br>符、盘、葫芦为宝</div></div>
+    <div class="ti" data-act="path" data-v="体修"><div class="pa">${Art.avatar('体修')}</div><b>体修</b><div>剑为兵<br>鼎、链、鼓为宝</div></div></div>`;
   $('modal').classList.remove('hidden');
 }
 
@@ -305,10 +444,11 @@ function loop() {
   const r = G.catchUp();
   if (r && r.offline) {
     const s = S();
-    alertBox(`闭关结算：离开 ${timeStr(r.offline)}${r.wasted > 0 ? `（超出 28 小时的部分不计）` : ''}<br>修为 +${fmt(G.totalExp() - r.before.exp)}　灵石 +${fmt(s.stone - r.before.stone)}　击杀 ${fmt(s.stats.kills - r.before.kills)}${s.layer !== r.before.layer ? `<br>境界提升到 ${G.layer().n}` : ''}`);
+    alertBox(`离开 ${timeStr(r.offline)}${r.wasted > 0 ? `（超出 28 小时的部分不计）` : ''}<br>修为 +${fmt(G.totalExp() - r.before.exp)}　灵石 +${fmt(s.stone - r.before.stone)}<br>击杀 ${fmt(s.stats.kills - r.before.kills)}${s.layer !== r.before.layer ? `<br>境界提升到 ${G.layer().n}` : ''}`, '闭关结算');
     G.log(`闭关结算 ${timeStr(r.offline)}`, 'gold');
+    render(); return;
   }
-  render(false);
+  live();
 }
 
 (async function boot() {

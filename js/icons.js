@@ -188,12 +188,22 @@ ${studs}
 <ellipse cx="26" cy="24" rx="4" ry="2.4" transform="rotate(-30 26 24)" fill="#fff" opacity=".7"/>`;
     },
     妖丹(p, id) {
-      return `<defs><radialGradient id="o${id}" cx=".4" cy=".35" r=".75"><stop offset="0" stop-color="#ffd0c4"/><stop offset=".45" stop-color="${p[0]}"/><stop offset="1" stop-color="#1a0608"/></radialGradient></defs>
-<path d="M32 9 Q50 14 50 31 Q50 50 32 54 Q14 50 14 31 Q14 14 32 9 Z" fill="url(#o${id})" stroke="${p[2]}" stroke-width="1.3"/>
-<path d="M32 20 Q38 31 32 43 Q26 31 32 20 Z" fill="#120406" stroke="#ff9a6a" stroke-width="1.2"/>
-<path d="M32 24 L32 39" stroke="#ffcf6a" stroke-width="1.3"/>
-<path d="M19 22 Q22 15 29 13" stroke="#fff" stroke-width="1.6" opacity=".5" fill="none"/>
-<path d="M48 40 Q52 44 50 49 M15 41 Q11 45 13 50" stroke="${p[1]}" stroke-width="1" fill="none" opacity=".6"/>`;
+      const star = (x, y, r) => `<path d="M${x} ${y - r} Q${x} ${y} ${x + r} ${y} Q${x} ${y} ${x} ${y + r} Q${x} ${y} ${x - r} ${y} Q${x} ${y} ${x} ${y - r} Z" fill="#fff" opacity=".9"/>`;
+      return `<defs>
+<radialGradient id="ga${id}" cx=".5" cy=".55" r=".5"><stop offset="0" stop-color="${p[1]}" stop-opacity=".85"/><stop offset=".55" stop-color="${p[0]}" stop-opacity=".35"/><stop offset="1" stop-color="${p[0]}" stop-opacity="0"/></radialGradient>
+<radialGradient id="go${id}" cx=".36" cy=".32" r=".8"><stop offset="0" stop-color="#ffffff"/><stop offset=".18" stop-color="${p[1]}"/><stop offset=".6" stop-color="${p[0]}"/><stop offset="1" stop-color="${p[2]}"/></radialGradient>
+<linearGradient id="gf${id}" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="${p[0]}" stop-opacity=".9"/><stop offset="1" stop-color="${p[1]}" stop-opacity="0"/></linearGradient>
+</defs>
+<circle cx="32" cy="34" r="25" fill="url(#ga${id})"/>
+<path d="M24 22 Q21 13 26 7 Q26 15 30 18 Z M33 19 Q32 9 38 4 Q36 13 39 19 Z M40 23 Q43 15 48 13 Q44 20 44 25 Z" fill="url(#gf${id})"/>
+<ellipse cx="32" cy="35" rx="23" ry="7" transform="rotate(-18 32 35)" fill="none" stroke="${p[3]}" stroke-width="1" stroke-dasharray="1.5 3" opacity=".85"/>
+<circle cx="32" cy="35" r="15.5" fill="url(#go${id})" stroke="${p[2]}" stroke-width="1"/>
+<path d="M32 23.5 C39 25 41 33 35 36 C30 38.5 31 44 36 46 C27 46 22 39 26 33 C29 29 26 25 32 23.5 Z" fill="${p[3]}" opacity=".55"/>
+<path d="M29 31 C31 28 35 28 36 31" stroke="#fff" stroke-width="1.2" fill="none" opacity=".7"/>
+<ellipse cx="26.5" cy="28" rx="5" ry="3" transform="rotate(-35 26.5 28)" fill="#fff" opacity=".8"/>
+<circle cx="38" cy="42" r="1.4" fill="#fff" opacity=".6"/>
+<path d="M17 44 A15.5 15.5 0 0 0 47 44" fill="none" stroke="${p[2]}" stroke-width="2" opacity=".35"/>
+${star(51, 20, 3.2)}${star(13, 27, 2.4)}${star(49, 49, 2)}`;
     },
     兽材(p, id) {
       return `<defs>${grad('h' + id, '#f4ead2', '#b49b72')}${grad('k' + id, p[1], p[0])}</defs>
@@ -230,5 +240,10 @@ ${studs}
     const d = DRAW[type];
     return frame(q == null ? 2 : q, id, d ? d(p, id) : '');
   }
-  return { get, PAL };
+  // 无边框版本（用于顶部小图标）
+  function bare(type, realm, q) {
+    const id = 'i' + (uid++), p = PAL[realm] || PAL['练气'], d = DRAW[type];
+    return `<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">${d ? d(p, id) : ''}</svg>`;
+  }
+  return { get, bare, PAL };
 })();
